@@ -161,6 +161,13 @@ namespace UELib.Core
                         LinkedIfNest.HasElseNest = null;
                     }
 
+                    // Part of a 'continue' in a foreach, which was already decompiled.
+                    if (Decompiler.PreviousToken is IteratorNextToken)
+                    {
+                        NoJumpLabel();
+                        return string.Empty;
+                    }
+
                     // Break offset!
                     if (CodeOffset >= Position)
                     {
@@ -189,12 +196,6 @@ namespace UELib.Core
                             // Jumps to the end of the foreach ?
                             if (CodeOffset == iteratorToken.CodeOffset)
                             {
-                                if (Decompiler.PreviousToken is IteratorNextToken)
-                                {
-                                    NoJumpLabel();
-                                    return string.Empty;
-                                }
-
                                 NoJumpLabel();
                                 SetEndComment();
                                 Decompiler._CanAddSemicolon = true;
