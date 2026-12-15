@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using UELib.UnrealScript;
@@ -87,11 +88,18 @@ namespace UELib.Core
 
                     // This is the first element of a static array
                     if (i + 1 < Properties.Count
-                        && Properties[i + 1].Name == Properties[i].Name
+                        // UName equality compares name table indexes, but the name may be of a property in another package.
+                        && Properties[i + 1].Name.CompareTo(Properties[i].Name) == 0
                         && Properties[i].ArrayIndex <= 0
                         && Properties[i + 1].ArrayIndex > 0)
                     {
-                        propertyText = propertyText.Insert(Properties[i].Name.Length, PropertyDisplay.FormatT3DElementAccess("0", Package.Version));
+                        // The declaration of an inlined object precedes the name.
+                        string nameText = $"{Properties[i].Name}=";
+                        int nameIndex = propertyText.StartsWith(nameText, StringComparison.Ordinal) ? 0 : propertyText.LastIndexOf(nameText, StringComparison.Ordinal);
+                        if (nameIndex != -1)
+                        {
+                            propertyText = propertyText.Insert(nameIndex + Properties[i].Name.Length, PropertyDisplay.FormatT3DElementAccess("0", Package.Version));
+                        }
                     }
 
                     propertiesText += $"{UDecompilingState.Tabs}{propertyText}\r\n";
