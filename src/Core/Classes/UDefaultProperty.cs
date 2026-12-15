@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using UELib.Annotations;
 using UELib.Branch;
+using UELib.Flags;
 using UELib.Services;
 using UELib.Types;
 using UELib.UnrealScript;
@@ -902,8 +903,9 @@ namespace UELib.Core
                                     binaryStructType))
                             {
                                 // Deserialize using the atomic serializer.
-                                propertyValue +=
-                                    LegacyDeserializeDefaultBinaryStructValue(binaryStructType, deserializeFlags);
+                                propertyValue += binaryStructType == UStructProperty.PropertyValueSerializer.BinaryStructType.None && propertySource != null
+                                    ? DeserializeImmutableStructValue(propertySource, deserializeFlags)
+                                    : LegacyDeserializeDefaultBinaryStructValue(binaryStructType, deserializeFlags);
 
                                 goto output;
                             }
@@ -1160,6 +1162,38 @@ namespace UELib.Core
 
             _Outer = orgOuter;
             return propertyValue;
+        }
+
+        /// <summary>
+        ///     Deserialize an immutable struct: the values of all its properties in declaration order, without tags.
+        /// </summary>
+        private string DeserializeImmutableStructValue(UStruct uStruct, DeserializeFlags deserializeFlags)
+        {
+            var values = new List<string>();
+            foreach (var property in uStruct.EnumerateResolvedSupers().Reverse().SelectMany(super => super.EnumerateFields<UProperty>()))
+            {
+                if (property.PropertyFlags.HasFlag(PropertyFlag.Native))
+                {
+                    continue; // not serialized
+                }
+
+                for (var i = 0; i < Math.Max(property.ArrayDim, 1); ++i)
+                {
+                    var tag = new UDefaultProperty(_Container, uStruct)
+                    {
+                        Name = property.Name,
+                        Type = property.Type,
+                        _PropertyValuePosition = _Buffer.Position,
+                        // Only used for bools and bytes; the latter are stored as a name if they are an enum.
+                        Size = property is UByteProperty { Enum: not null } ? 8 : 1
+                    };
+                    string value = tag.LegacyDeserializeDefaultPropertyValue(property.Type, deserializeFlags);
+                    string index = i > 0 ? PropertyDisplay.FormatT3DElementAccess(i.ToString(), _Buffer.Version) : string.Empty;
+                    values.Add($"{property.Name}{index}={value}");
+                }
+            }
+
+            return string.Join(",", values);
         }
 
         private string LegacyDeserializeDefaultBinaryStructValue(
