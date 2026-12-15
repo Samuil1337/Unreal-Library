@@ -473,7 +473,8 @@ namespace UELib.Core
                     // Simply for checking for the parent's class is not reliable without importing objects.
                     case UnknownObject _ when _Buffer.Length >= 12
                                               && IsTemplate()
-                                              && ((string)Class!.Name).EndsWith("Component"):
+                                              && (((string)Class!.Name).EndsWith("Component")
+                                                  || ((UStruct)Class).EnumerateResolvedSupers().Any(super => super.Name == "Component")):
                         {
                             long backupPosition = _Buffer.Position;
 
