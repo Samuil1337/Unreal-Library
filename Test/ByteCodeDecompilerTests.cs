@@ -181,6 +181,33 @@ public class ByteCodeDecompilerTests
         StringAssert.Contains(output, "goto J0x");
     }
 
+    [TestMethod]
+    public void TestContinueInSwitchWithinForEach()
+    {
+        var script = new ScriptWriter();
+        script.Emit(DynArrayIterator, True, True, (byte)0, Nothing, "end");
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "case1", Zero);
+        script.Emit(IteratorNext);
+        script.Emit(Jump, "end");
+        script.Label("case1");
+        script.Emit(Case, "default", One);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Let, Zero, One);
+        script.Emit(IteratorNext);
+        script.Label("end");
+        script.Emit(IteratorPop);
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            script);
+    }
+
     // The decompiler ends every default with a break, regardless of whether it has one already.
     private static void AssertDecompile(string expected, ScriptWriter script)
     {
