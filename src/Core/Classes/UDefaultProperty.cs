@@ -819,7 +819,10 @@ namespace UELib.Core
                                     break;
                                 }
 
-                                propertyValue += $"{UDecompilingState.Tabs}{Name}={constantObject.Name}";
+                                string index = ArrayIndex > 0
+                                    ? PropertyDisplay.FormatT3DElementAccess(ArrayIndex.ToString(), _Buffer.Version)
+                                    : string.Empty;
+                                propertyValue += $"{UDecompilingState.Tabs}{Name}{index}={constantObject.Name}";
 
                                 break;
                             }
