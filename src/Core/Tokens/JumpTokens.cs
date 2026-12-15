@@ -175,6 +175,16 @@ namespace UELib.Core
                         return string.Empty;
                     }
 
+                    // If the switch is the last statement of the loop, then this is the same as a 'break', which reveals its end.
+                    if (conditionalLoop?.IsContinueOffset(CodeOffset) == true
+                        && Decompiler.IsSwitchInInnerLoop()
+                        && Decompiler.EndsSwitchBefore(CodeOffset))
+                    {
+                        NoJumpLabel();
+                        Decompiler._CanAddSemicolon = true;
+                        return "continue";
+                    }
+
                     // Break offset!
                     if (CodeOffset >= Position)
                     {
@@ -293,7 +303,7 @@ namespace UELib.Core
                         return "";
                     }
 
-                    if (CodeOffset == conditionalLoop?.ContinueOffset)
+                    if (conditionalLoop?.IsContinueOffset(CodeOffset) == true)
                     {
                         NoJumpLabel();
                         Decompiler.PreComment = string.Empty;
@@ -372,7 +382,16 @@ namespace UELib.Core
                 /// </summary>
                 public Token LoopIncrement;
 
-                public int ContinueOffset => LoopIncrement?.Position ?? Position;
+                /// <summary>
+                /// Whether a jump to the offset continues the loop.
+                /// In a 'while' loop the compiler jumps to the closing jump, which leads back to the condition.
+                /// </summary>
+                public bool IsContinueOffset(int offset)
+                {
+                    return LoopIncrement != null
+                        ? offset == LoopIncrement.Position
+                        : offset == LoopEnd.Position || offset == Position;
+                }
 
                 public override void PostDeserialized()
                 {
@@ -533,7 +552,7 @@ namespace UELib.Core
                 {
                     return jump.Position == Position + Size
                            && Decompiler.FindInnerLoop()?.Creator is JumpIfNotToken loop
-                           && jump.CodeOffset == loop.ContinueOffset;
+                           && loop.IsContinueOffset(jump.CodeOffset);
                 }
 
                 private bool HasInnerJumpToOffset(int targetOffset, int elseStartTokenIndex)

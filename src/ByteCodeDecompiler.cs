@@ -399,6 +399,31 @@ namespace UELib.Core
                        > _NestChain.FindLastIndex(IsLoopStatement);
             }
 
+            // Whether a case of the innermost switch breaks to an offset before the given one.
+            private bool EndsSwitchBefore(int offset)
+            {
+                int begin = IsWithinNest(NestManager.Nest.NestType.Switch).Position;
+                var nestedSwitches = 0;
+                foreach (var token in DeserializedTokens.SkipWhile(token => token.Position <= begin))
+                {
+                    if (token is SwitchToken)
+                    {
+                        ++nestedSwitches;
+                    }
+                    else if (token is CaseToken { IsDefault: true })
+                    {
+                        if (nestedSwitches-- == 0) return false;
+                    }
+                    else if (nestedSwitches == 0 && token.GetType() == typeof(JumpToken))
+                    {
+                        var jump = (JumpToken)token;
+                        if (jump.CodeOffset < offset && jump.JumpsOutOfSwitch()) return true;
+                    }
+                }
+
+                return false;
+            }
+
             private static bool IsLoopStatement(NestManager.Nest nest)
             {
                 return nest.Type == NestManager.Nest.NestType.ForEach
