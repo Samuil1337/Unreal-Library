@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using UELib.Annotations;
 using UELib.Branch;
+using UELib.Branch.UE3.RSS;
 using UELib.Flags;
 using UELib.Services;
 using UELib.Types;
@@ -35,6 +36,7 @@ namespace UELib.Core
 
         private readonly UObject _Container; // tag source
         private UStruct _Outer; // class/struct of the tag source
+        private bool _IsOuterUnknown; // if the tag is a member of a struct that could not be found
         private bool _RecordingEnabled = true;
 
         // Temporary solution, needed so we can lazy-load the property value.
@@ -504,6 +506,16 @@ namespace UELib.Core
                     }
 
                     Name = new UName($"self[0x{offset:X3}]");
+                    if (_Buffer.Package.Build == UnrealPackage.GameBuild.BuildName.Batman2 && !_IsOuterUnknown)
+                    {
+                        var property = PropertyLayout.FindProperty(_Outer, offset, Type, out int arrayIndex);
+                        if (property != null)
+                        {
+                            Name = property.Name;
+                            ArrayIndex = arrayIndex;
+                        }
+                    }
+
                     DeserializeTypeDataUE3();
                     return false;
                 }
@@ -918,7 +930,10 @@ namespace UELib.Core
                         }
 
                     nonAtomic:
-                        var tag = new UDefaultProperty(_Container, propertySource ?? _Outer);
+                        var tag = new UDefaultProperty(_Container, propertySource ?? _Outer)
+                        {
+                            _IsOuterUnknown = propertySource == null
+                        };
                         if (!tag.Deserialize())
                         {
                             return "()";

@@ -87,7 +87,8 @@ namespace UELib.Core
 
                     // This is the first element of a static array
                     if (i + 1 < Properties.Count
-                        && Properties[i + 1].Name == Properties[i].Name
+                        // UName equality compares name table indexes, but the name may be of a property in another package.
+                        && Properties[i + 1].Name.CompareTo(Properties[i].Name) == 0
                         && Properties[i].ArrayIndex <= 0
                         && Properties[i + 1].ArrayIndex > 0)
                     {
