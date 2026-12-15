@@ -399,6 +399,27 @@ namespace UELib.Core
             }
         }
 
+        /// <summary>
+        /// Returns the declaration registered in <see cref="UnrealConfig.ExternalStructs"/> if this struct is an import, otherwise this.
+        /// </summary>
+        internal UStruct ResolveImport()
+        {
+            return ImportTable != null && UnrealConfig.ExternalStructs?.TryGetValue(GetPath(), out var external) == true
+                ? external
+                : this;
+        }
+
+        /// <summary>
+        /// Enumerates this struct and its supers, following imports into other packages.
+        /// </summary>
+        internal IEnumerable<UStruct> EnumerateResolvedSupers()
+        {
+            for (var current = ResolveImport(); current != null; current = current.Super?.ResolveImport())
+            {
+                yield return current;
+            }
+        }
+
         public T? FindProperty<T>(UName name)
             where T : UProperty
         {

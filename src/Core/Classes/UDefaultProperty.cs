@@ -113,13 +113,14 @@ namespace UELib.Core
         {
             UProperty property = null;
             propertySource = null;
-            foreach (var super in outer.EnumerateSuper(outer))
+            foreach (var super in outer.EnumerateResolvedSupers())
             {
                 foreach (var field in super
                              .EnumerateFields()
                              .OfType<UProperty>())
                 {
-                    if (field.Name != Name)
+                    // UName equality compares name table indexes, which differ between packages.
+                    if (field.Name.CompareTo(Name) != 0)
                     {
                         continue;
                     }
@@ -137,7 +138,7 @@ namespace UELib.Core
                 switch (property.Type)
                 {
                     case PropertyType.StructProperty:
-                        propertySource = ((UStructProperty)property).Struct;
+                        propertySource = ((UStructProperty)property).Struct?.ResolveImport();
                         break;
 
                     case PropertyType.ArrayProperty:
@@ -148,7 +149,7 @@ namespace UELib.Core
                         var arrayInnerField = arrayField.InnerProperty;
                         if (arrayInnerField?.Type == PropertyType.StructProperty)
                         {
-                            propertySource = ((UStructProperty)arrayInnerField).Struct;
+                            propertySource = ((UStructProperty)arrayInnerField).Struct?.ResolveImport();
                         }
 
                         break;
