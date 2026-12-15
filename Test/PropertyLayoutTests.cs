@@ -21,7 +21,11 @@ public class PropertyLayoutTests
             new UNameProperty { Name = new UName("Name") }, // 16
             new UStructProperty { Name = new UName("Struct"), Struct = baseStruct }, // 24
             new UFloatProperty { Name = new UName("Floats"), ArrayDim = 2 }, // 32
-            new UStrProperty { Name = new UName("Str") }); // 40
+            new UStrProperty { Name = new UName("Str") }, // 40
+            new UByteProperty { Name = new UName("LastByte") }); // 52
+        var paddedStruct = new TestStruct("Padded", derivedStruct,
+            new UByteProperty { Name = new UName("PaddedBytes"), ArrayDim = 2 }, // 56
+            new UIntProperty { Name = new UName("PaddedInt") }); // 60
 
         AssertProperty("Int", 4, PropertyType.IntProperty);
         AssertProperty("Name", 16, PropertyType.NameProperty);
@@ -33,6 +37,10 @@ public class PropertyLayoutTests
         AssertProperty(null, 16, PropertyType.IntProperty);
         AssertProperty(null, 34, PropertyType.FloatProperty);
         AssertProperty(null, 52, PropertyType.StrProperty);
+
+        // The size of the super is padded.
+        Assert.AreEqual("PaddedInt",
+            (string?)PropertyLayout.FindProperty(paddedStruct, 60, PropertyType.IntProperty, out _)?.Name);
 
         void AssertProperty(string? expectedName, int offset, PropertyType type, int expectedIndex = 0)
         {
