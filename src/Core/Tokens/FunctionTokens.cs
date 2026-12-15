@@ -39,8 +39,23 @@ namespace UELib.Core
 #pragma warning restore 642
                 }
 
+                /// <summary>
+                /// Whether the token is an operator, as opposed to an ordinary function call.
+                /// </summary>
+                internal static bool IsOperation(Token t)
+                {
+                    return t is NativeFunctionToken { NativeItem.Type: not FunctionType.Function }
+                        || t is FinalFunctionToken { Function: var function } && function.IsOperator();
+                }
+
                 private static byte GetInfixOperPrecedence(Token t)
                 {
+                    // The right operand of && and || is wrapped so that it can be skipped.
+                    if (t is SkipToken)
+                    {
+                        t = t.Decompiler.PeekToken;
+                    }
+
                     switch (t)
                     {
                         case NativeFunctionToken token when token.NativeItem.Type == FunctionType.Operator:
@@ -58,9 +73,6 @@ namespace UELib.Core
 
                 private static string PrecedenceToken(Token t, byte parentPrecedence)
                 {
-                    if (!(t is FunctionToken))
-                        return t.Decompile();
-
                     byte childPrecedence = GetInfixOperPrecedence(t);
                     if (childPrecedence == 0)
                         return t.Decompile();
@@ -100,6 +112,12 @@ namespace UELib.Core
                     string operand = DecompileUnaryOperand(operandToken);
                     AssertSkipCurrentToken<EndFunctionParmsToken>();
 
+                    // Otherwise a negated negative number is read as a decrement.
+                    if (operand.StartsWith(operatorName, StringComparison.Ordinal))
+                    {
+                        operand = $"({operand})";
+                    }
+
                     // Only space out if we have a non-symbol operator name.
                     return NeedsSpace(operatorName)
                         ? $"{operatorName} {operand}"
@@ -108,8 +126,9 @@ namespace UELib.Core
 
                 protected string DecompileOperator(string operatorName, byte operPrecedence = byte.MaxValue)
                 {
+                    // Operators of the same precedence are evaluated from left to right.
                     var output =
-                        $"{PrecedenceToken(NextToken(), operPrecedence)} {operatorName} {PrecedenceToken(NextToken(), operPrecedence)}";
+                        $"{PrecedenceToken(NextToken(), operPrecedence)} {operatorName} {PrecedenceToken(NextToken(), (byte)(operPrecedence - 1))}";
                     AssertSkipCurrentToken<EndFunctionParmsToken>();
                     return output;
                 }

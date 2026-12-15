@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Eliot.UELib.Test.Builds;
 using UELib;
@@ -24,5 +27,114 @@ public class UnrealFunctionTests
         Assert.IsFalse(function.IsPost());
         Assert.AreEqual(FunctionType.PreOperator, new NativeTableItem(function).Type);
         StringAssert.Contains(caller.ByteCodeManager.Decompile(), "\\\"ByteToInt\"");
+    }
+
+    private const byte
+        Return = 0x04,
+        EndFunctionParms = 0x16,
+        Skip = 0x18,
+        IntConst = 0x1D,
+        Zero = 0x25,
+        One = 0x26,
+        True = 0x27,
+        False = 0x28,
+        StructMember = 0x35,
+        EndOfScript = 0x53,
+        And = 130,
+        Or = 132,
+        Negate = 143,
+        Divide = 145,
+        Add = 146,
+        Subtract = 147;
+
+    [TestMethod]
+    // The right operand of && and || is wrapped in a skip token.
+    [DataRow("true && (false || true)", new byte[] { And, True, Skip, 0, 0, Or, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
+    [DataRow("true || false && true", new byte[] { Or, True, Skip, 0, 0, And, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
+    // Operators of the same precedence are evaluated from left to right.
+    [DataRow("1 - (0 + 1)", new byte[] { Subtract, One, Add, Zero, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 - 0 + 1", new byte[] { Add, Subtract, One, Zero, EndFunctionParms, One, EndFunctionParms })]
+    [DataRow("1 - 0 / 1", new byte[] { Subtract, One, Divide, Zero, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("(1 - 0) / 1", new byte[] { Divide, Subtract, One, Zero, EndFunctionParms, One, EndFunctionParms })]
+    // Would be read as a decrement.
+    [DataRow("-(-1)", new byte[] { Negate, IntConst, 0xFF, 0xFF, 0xFF, 0xFF, EndFunctionParms })]
+    [DataRow("-(-1)", new byte[] { Negate, Negate, One, EndFunctionParms, EndFunctionParms })]
+    public void TestParentheses(string expected, byte[] expression)
+    {
+        Assert.AreEqual($"return {expected};", Decompile(_ => expression, 0));
+    }
+
+    [TestMethod]
+    public void TestParenthesesOfStructMember()
+    {
+        byte[] MemberOf(UFunction function, params byte[] expression)
+        {
+            int property = (int)function.Package.FindObject<UIntProperty>("InstanceInt");
+            return [StructMember, ..BitConverter.GetBytes(property), ..BitConverter.GetBytes((int)function), 0, 0, ..expression];
+        }
+
+        // References take up 8 bytes in memory.
+        const int padding = 2 * sizeof(int);
+        Assert.AreEqual("return (1 - 0).InstanceInt;",
+            Decompile(f => MemberOf(f, Subtract, One, Zero, EndFunctionParms), padding));
+        Assert.AreEqual("return 1.InstanceInt;", Decompile(f => MemberOf(f, One), padding));
+    }
+
+    /// <summary>
+    ///     Decompiles a return of the expression in place of the script of a function in a copy of the UDK test package.
+    /// </summary>
+    private static string Decompile(Func<UFunction, byte[]> getExpression, int memoryPadding)
+    {
+        byte[] data, script;
+        long scriptPosition;
+        using (var sourcePackage = PackageTestsUDK.GetScriptPackageLinker())
+        {
+            sourcePackage.InitializePackage();
+            var source = sourcePackage.FindObject<UFunction>("AllCasts");
+            source.Load();
+            script = [Return, ..getExpression(source), EndOfScript];
+            scriptPosition = source.ExportTable.SerialOffset + source.ScriptOffset;
+            data = File.ReadAllBytes(sourcePackage.FullPackageName);
+        }
+
+        script.CopyTo(data, (int)scriptPosition);
+        // Preceded by the size in memory, and the size in storage which has to remain the same.
+        BitConverter.GetBytes(script.Length + memoryPadding).CopyTo(data, scriptPosition - 2 * sizeof(int));
+
+        string tempPath = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(tempPath, data);
+            using var package = UnrealLoader.LoadPackage(tempPath);
+            package.NTLPackage = CreateNatives();
+            package.InitializePackage();
+            var function = package.FindObject<UFunction>("AllCasts");
+            function.Load();
+
+            return function.ByteCodeManager.Decompile().Trim();
+        }
+        finally
+        {
+            File.Delete(tempPath);
+        }
+    }
+
+    private static NativesTablePackage CreateNatives()
+    {
+        List<NativeTableItem> natives =
+        [
+            new() { ByteToken = And, Name = "&&", Type = FunctionType.Operator, OperPrecedence = 30 },
+            new() { ByteToken = Or, Name = "||", Type = FunctionType.Operator, OperPrecedence = 32 },
+            new() { ByteToken = Negate, Name = "-", Type = FunctionType.PreOperator },
+            new() { ByteToken = Divide, Name = "/", Type = FunctionType.Operator, OperPrecedence = 16 },
+            new() { ByteToken = Add, Name = "+", Type = FunctionType.Operator, OperPrecedence = 20 },
+            new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 }
+        ];
+
+        return new NativesTablePackage
+        {
+            NativeTableList = natives,
+            NativeTokenMap = natives.ToDictionary(item => (ushort)item.ByteToken)
+        };
     }
 }
