@@ -49,29 +49,41 @@ public class UnrealDefaultPropertyTests
             using var package = UnrealLoader.LoadPackage(tempPath);
             package.InitializePackage();
 
-            // struct sStruct2 { var byte Byte; } extended with three more bytes.
+            // struct sStruct2 { var byte Byte; } with another byte, and a super with two bytes.
             var immutableStruct = package.FindObject<UScriptStruct>("sStruct2");
             immutableStruct.Load();
             immutableStruct.StructFlags = new UnrealFlags<StructFlag>(
                 package.Branch.EnumFlagsMap[typeof(StructFlag)], StructFlag.Immutable);
             var field = immutableStruct.EnumerateFields().Single();
             field.Load();
-            foreach (string name in new[] { "G", "R", "A" })
+            field.NextField = CreateByte("G", PropertyFlag.Transient);
+            var superField = CreateByte("R");
+            superField.NextField = CreateByte("A");
+            immutableStruct.Super = new TestStruct(superField);
+
+            UByteProperty CreateByte(string name, params PropertyFlag[] flags) => new()
             {
-                field = field.NextField = new UByteProperty
-                {
-                    Name = new UName(name),
-                    PropertyFlags = ((UProperty)field).PropertyFlags
-                };
-            }
+                Name = new UName(name),
+                PropertyFlags = new UnrealFlags<PropertyFlag>(package.Branch.EnumFlagsMap[typeof(PropertyFlag)], flags)
+            };
 
             UnrealConfig.ExternalStructs = new Dictionary<string, UStruct> { ["Core.Object.Color"] = immutableStruct };
-            AssertPropertyTagFormat(AssertDefaultPropertiesClass(package), "Color", "(Byte=20,G=40,R=80,A=160)");
+            var defaults = AssertDefaultPropertiesClass(package);
+            AssertPropertyTagFormat(defaults, "Color", "(Byte=20,G=40,R=80,A=160)");
+
+            // Any other object doesn't store its transient properties.
+            defaults.ObjectFlags = new UnrealFlags<ObjectFlag>(package.Branch.EnumFlagsMap[typeof(ObjectFlag)]);
+            AssertPropertyTagFormat(defaults, "Color", "(Byte=20,R=40,A=80)");
         }
         finally
         {
             UnrealConfig.ExternalStructs = null;
             File.Delete(tempPath);
         }
+    }
+
+    private class TestStruct : UScriptStruct
+    {
+        public TestStruct(UField children) => Children = children;
     }
 }
