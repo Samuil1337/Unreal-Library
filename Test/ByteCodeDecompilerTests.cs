@@ -118,17 +118,120 @@ public class ByteCodeDecompilerTests
         script.Label("loop");
         script.Emit(JumpIfNot, "end", True);
         script.Emit(JumpIfNot, "endIf", True);
-        script.Emit(Jump, "loop");
+        script.Emit(Jump, "continue");
         script.Label("endIf");
         script.Emit(JumpIfNot, "next", True);
         script.Emit(Jump, "end");
         script.Label("next");
         script.Emit(Let, Zero, One);
+        script.Label("continue");
         script.Emit(Jump, "loop");
         script.Label("end");
         script.Emit(Return, Zero);
 
         AssertDecompile("while(true) { if(true) { continue; } if(true) { break; } 0 = 1; } return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestNestedContinueInWhile()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(JumpIfNot, "endOuterIf", True);
+        script.Emit(JumpIfNot, "endInnerIf", True);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "continue");
+        script.Label("endInnerIf");
+        script.Emit(Let, One, Zero);
+        script.Label("endOuterIf");
+        script.Emit(Let, Zero, One);
+        script.Label("continue");
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "while(true) { if(true) { if(true) { 0 = 0; continue; } 1 = 0; } 0 = 1; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestIfElseAtEndOfWhile()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "endIf");
+        script.Label("else");
+        script.Emit(Let, One, Zero);
+        script.Label("endIf");
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile("while(true) { if(true) { 0 = 1; } else { 1 = 0; } } return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestContinueInSwitchWithinWhile()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "case2", Zero);
+        script.Emit(Jump, "continue");
+        script.Label("case2");
+        script.Emit(Case, "default", One);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Let, Zero, One);
+        script.Label("continue");
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "while(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestContinueInSwitchWithinFor()
+    {
+        int local = GetObjectIndex("localInt");
+
+        var script = new ScriptWriter();
+        script.Emit(Let, LocalVariable, local, Zero);
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "case2", Zero);
+        script.Emit(JumpIfNot, "case2", True);
+        script.Emit(Jump, "continue");
+        script.Label("case2");
+        script.Emit(Case, "default", One);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Let, Zero, One);
+        script.Label("continue");
+        script.Emit(Let, LocalVariable, local, One);
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "for(localInt = 0; true; localInt = 1) { switch(0) { case 0: if(true) { continue; } case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            script);
     }
 
     [TestMethod]
@@ -179,6 +282,33 @@ public class ByteCodeDecompilerTests
 
         string output = Regex.Replace(Decompile(script), @"\s+", " ");
         StringAssert.Contains(output, "goto J0x");
+    }
+
+    [TestMethod]
+    public void TestContinueInSwitchWithinForEach()
+    {
+        var script = new ScriptWriter();
+        script.Emit(DynArrayIterator, True, True, (byte)0, Nothing, "end");
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "case1", Zero);
+        script.Emit(IteratorNext);
+        script.Emit(Jump, "end");
+        script.Label("case1");
+        script.Emit(Case, "default", One);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Let, Zero, One);
+        script.Emit(IteratorNext);
+        script.Label("end");
+        script.Emit(IteratorPop);
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            script);
     }
 
     // The decompiler ends every default with a break, regardless of whether it has one already.
