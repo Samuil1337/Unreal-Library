@@ -230,7 +230,8 @@ namespace UELib.Core
         public UDefaultProperty(UObject owner, UStruct? outer = null)
         {
             _Container = owner;
-            _Outer = outer ?? (UStruct)(_Container.Class ?? _Container);
+            // A struct's defaults are tagged with its own properties, not those of its class (ScriptStruct).
+            _Outer = outer ?? _Container as UStruct ?? _Container.Class;
             Debug.Assert(_Outer != null);
             
             Debug.Assert(owner.Buffer != null);
