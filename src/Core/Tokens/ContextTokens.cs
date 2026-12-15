@@ -165,7 +165,10 @@ namespace UELib.Core
                         Decompiler.PreComment = $"Struct:{Struct.GetOuterGroup()}";
                     }
 #endif
-                    return $"{DecompileNext()}.{Property.Name}";
+                    var operandToken = NextToken();
+                    return FunctionToken.IsOperation(operandToken)
+                        ? $"({operandToken.Decompile()}).{Property.Name}"
+                        : $"{operandToken.Decompile()}.{Property.Name}";
                 }
             }
         }
