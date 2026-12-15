@@ -30,7 +30,7 @@ namespace UELib.Core
 
         public UnrealFlags<StructFlag> StructFlags;
 
-        protected UField? Children { get; private set; }
+        protected UField? Children { get; set; }
         protected int DataScriptSize { get; private set; }
         private int ByteScriptSize { get; set; }
 

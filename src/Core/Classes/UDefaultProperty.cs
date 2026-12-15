@@ -1169,16 +1169,19 @@ namespace UELib.Core
         }
 
         /// <summary>
-        ///     Deserialize an immutable struct: the values of all its properties in declaration order, without tags.
+        ///     Deserialize an immutable struct: the values of its properties in declaration order followed by those of its super, without tags.
         /// </summary>
         private string DeserializeImmutableStructValue(UStruct uStruct, DeserializeFlags deserializeFlags)
         {
+            // Transient properties are only serialized in the defaults of a class or struct.
+            bool isDefaults = _Container is UStruct || _Container.ObjectFlags.HasFlag(ObjectFlag.ClassDefaultObject);
             var values = new List<string>();
-            foreach (var property in uStruct.EnumerateResolvedSupers().Reverse().SelectMany(super => super.EnumerateFields<UProperty>()))
+            foreach (var property in uStruct.EnumerateResolvedSupers().SelectMany(super => super.EnumerateFields<UProperty>()))
             {
-                if (property.PropertyFlags.HasFlag(PropertyFlag.Native))
+                if (property.PropertyFlags.HasFlag(PropertyFlag.Native)
+                    || (property.PropertyFlags.HasFlag(PropertyFlag.Transient) && !isDefaults))
                 {
-                    continue; // not serialized
+                    continue;
                 }
 
                 for (var i = 0; i < Math.Max(property.ArrayDim, 1); ++i)
