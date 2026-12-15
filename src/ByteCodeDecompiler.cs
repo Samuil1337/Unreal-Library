@@ -374,6 +374,17 @@ namespace UELib.Core
                 return _NestChain[i].Type == nestType ? _NestChain[i] : null;
             }
 
+            /// <summary>
+            /// Finds the end of the innermost switch, if a break within that switch has revealed it already.
+            /// </summary>
+            private NestManager.Nest FindSwitchEnd()
+            {
+                var begin = IsWithinNest(NestManager.Nest.NestType.Switch);
+                return _Nester.Nests.Find(nest => nest is NestManager.NestEnd
+                                                  && nest.Type == NestManager.Nest.NestType.Switch
+                                                  && nest.Creator.Position > begin?.Position);
+            }
+
             public void InitDecompile()
             {
                 _NestChain.Clear();

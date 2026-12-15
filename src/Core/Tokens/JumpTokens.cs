@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UELib.Branch;
 using UELib.ObjectModel.Annotations;
 using UELib.Tokens;
@@ -27,7 +28,7 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     // HACK: for case's that end with a return instead of a break.
-                    if (Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null)
+                    if (Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null && Decompiler.FindSwitchEnd() == null)
                     {
                         Decompiler._Nester.TryAddNestEnd(NestManager.Nest.NestType.Switch, Position + Size);
                     }
@@ -52,7 +53,7 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     // HACK: for case's that end with a return instead of a break.
-                    if (Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null)
+                    if (Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null && Decompiler.FindSwitchEnd() == null)
                     {
                         Decompiler._Nester.TryAddNestEnd(NestManager.Nest.NestType.Switch, Position + Size);
                     }
@@ -167,7 +168,8 @@ namespace UELib.Core
                             //==================We're inside a Case and at the end of it!
                             || JumpsOutOfSwitch() && Decompiler.IsInNest(NestManager.Nest.NestType.Case) != null
                             //==================We're inside a Default and at the end of it!
-                            || Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null)
+                            || (Decompiler.IsInNest(NestManager.Nest.NestType.Default) != null
+                                && (CodeOffset == Position + Size || CodeOffset == Decompiler.FindSwitchEnd()?.Position)))
                         {
                             NoJumpLabel();
                             SetEndComment();
@@ -181,7 +183,7 @@ namespace UELib.Core
                             return "break";
                         }
 
-                        if (Decompiler.IsWithinNest(NestManager.Nest.NestType.ForEach)?.Creator is IteratorToken
+                        if (Decompiler.IsWithinNest(NestManager.Nest.NestType.ForEach)?.Creator is JumpToken
                             iteratorToken)
                         {
                             // Jumps to the end of the foreach ?
@@ -678,8 +680,12 @@ namespace UELib.Core
             {
                 public override string Decompile()
                 {
+                    // A return pops every foreach that it is nested in.
+                    var nextToken = Decompiler.DeserializedTokens
+                        .Skip(Decompiler.CurrentTokenIndex + 1)
+                        .FirstOrDefault(token => !(token is IteratorPopToken));
                     if (Decompiler.PreviousToken is IteratorNextToken
-                        || Decompiler.PeekToken is ReturnToken)
+                        || nextToken is ReturnToken)
                     {
                         return string.Empty;
                     }
