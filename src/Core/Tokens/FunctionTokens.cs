@@ -45,7 +45,9 @@ namespace UELib.Core
                 internal static bool IsOperation(Token t)
                 {
                     return t is NativeFunctionToken { NativeItem.Type: not FunctionType.Function }
-                        || t is FinalFunctionToken { Function: var function } && function.IsOperator();
+                        || t is FinalFunctionToken { Function: var function } && function.IsOperator()
+                        || t is ComparisonToken
+                        || t is DelegateComparisonToken;
                 }
 
                 private static byte GetInfixOperPrecedence(Token t)
@@ -66,6 +68,17 @@ namespace UELib.Core
                                                             && !token.Function.IsPost():
                             return token.Function.OperPrecedence;
 
+                        // The compiler parses these with the precedence of the == and != operators in Object.uc
+                        case StructCmpEqToken _:
+                        case DelegateCmpEqToken _:
+                        case DelegateFunctionCmpEqToken _:
+                            return 24;
+
+                        case StructCmpNeToken _:
+                        case DelegateCmpNeToken _:
+                        case DelegateFunctionCmpNeToken _:
+                            return 26;
+
                         default:
                             return 0;
                     }
@@ -82,14 +95,10 @@ namespace UELib.Core
                         : t.Decompile();
                 }
 
+                // The compiler doesn't accept any operator in the operand of a prefix operator, not even another prefix operator.
                 private static bool UnaryOperandNeedsParentheses(Token t)
                 {
-                    return t switch
-                    {
-                        NativeFunctionToken { NativeItem.Type: FunctionType.Operator or FunctionType.Function } => true,
-                        FinalFunctionToken { Function: var function } when function.IsOperator() => true,
-                        _ => GetInfixOperPrecedence(t) > 0
-                    };
+                    return t is NativeFunctionToken || IsOperation(t);
                 }
 
                 private static string DecompileUnaryOperand(Token t)

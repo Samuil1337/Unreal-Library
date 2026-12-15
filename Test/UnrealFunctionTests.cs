@@ -38,14 +38,19 @@ public class UnrealFunctionTests
         One = 0x26,
         True = 0x27,
         False = 0x28,
+        StructCmpEq = 0x32,
         StructMember = 0x35,
         EndOfScript = 0x53,
+        Not = 129,
         And = 130,
         Or = 132,
+        Complement = 141,
         Negate = 143,
         Divide = 145,
         Add = 146,
-        Subtract = 147;
+        Subtract = 147,
+        Equal = 154,
+        Increment = 165;
 
     [TestMethod]
     // The right operand of && and || is wrapped in a skip token.
@@ -59,9 +64,26 @@ public class UnrealFunctionTests
     // Would be read as a decrement.
     [DataRow("-(-1)", new byte[] { Negate, IntConst, 0xFF, 0xFF, 0xFF, 0xFF, EndFunctionParms })]
     [DataRow("-(-1)", new byte[] { Negate, Negate, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("-(~1)", new byte[] { Negate, Complement, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("-(1++)", new byte[] { Negate, Increment, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 - ~1", new byte[] { Subtract, One, Complement, One, EndFunctionParms, EndFunctionParms })]
     public void TestParentheses(string expected, byte[] expression)
     {
         Assert.AreEqual($"return {expected};", Decompile(_ => expression, 0));
+    }
+
+    [TestMethod]
+    public void TestParenthesesOfStructComparison()
+    {
+        byte[] Compare(UFunction function) => [StructCmpEq, ..BitConverter.GetBytes((int)function), One, Zero];
+
+        // References take up 8 bytes in memory.
+        const int padding = sizeof(int);
+        Assert.AreEqual("return !(1 == 0);", Decompile(f => [Not, ..Compare(f), EndFunctionParms], padding));
+        Assert.AreEqual("return true == (1 == 0);",
+            Decompile(f => [Equal, True, ..Compare(f), EndFunctionParms], padding));
+        Assert.AreEqual("return 1 == 0 && true;",
+            Decompile(f => [And, ..Compare(f), Skip, 0, 0, True, EndFunctionParms], padding));
     }
 
     [TestMethod]
@@ -125,7 +147,11 @@ public class UnrealFunctionTests
         [
             new() { ByteToken = And, Name = "&&", Type = FunctionType.Operator, OperPrecedence = 30 },
             new() { ByteToken = Or, Name = "||", Type = FunctionType.Operator, OperPrecedence = 32 },
+            new() { ByteToken = Not, Name = "!", Type = FunctionType.PreOperator },
+            new() { ByteToken = Complement, Name = "~", Type = FunctionType.PreOperator },
             new() { ByteToken = Negate, Name = "-", Type = FunctionType.PreOperator },
+            new() { ByteToken = Increment, Name = "++", Type = FunctionType.PostOperator },
+            new() { ByteToken = Equal, Name = "==", Type = FunctionType.Operator, OperPrecedence = 24 },
             new() { ByteToken = Divide, Name = "/", Type = FunctionType.Operator, OperPrecedence = 16 },
             new() { ByteToken = Add, Name = "+", Type = FunctionType.Operator, OperPrecedence = 20 },
             new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 }
