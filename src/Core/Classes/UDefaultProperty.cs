@@ -757,9 +757,11 @@ namespace UELib.Core
                 case PropertyType.ByteProperty:
                     {
                         if (_Buffer.Version >= (uint)PackageObjectLegacyVersion.EnumTagNameAddedToBytePropertyTag
-                            && Type == PropertyType.ByteProperty
-                            // Cannot compare size with 1 because this byte value may be part of a struct.
-                            && _Buffer.Position + 1 != _PropertyValuePosition + Size)
+                            && (Type == PropertyType.ByteProperty
+                                // Cannot compare size with 1 because this byte value may be part of a struct.
+                                ? _Buffer.Position + 1 != _PropertyValuePosition + Size
+                                : Type == PropertyType.ArrayProperty
+                                  && FindProperty<UProperty>(_Outer, out _) is UArrayProperty { InnerProperty: UByteProperty { Enum: not null } }))
                         {
                             string enumTagName = _Buffer.ReadName();
                             Record(nameof(enumTagName), enumTagName);
