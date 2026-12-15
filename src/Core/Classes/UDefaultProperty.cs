@@ -298,6 +298,10 @@ namespace UELib.Core
         /// <returns>True if there are more property tags.</returns>
         public bool Deserialize()
         {
+            // The members of a struct share one instance, and not every tag sets these.
+            _TypeData = default;
+            ArrayIndex = -1;
+
             _TagPosition = _Buffer.Position;
             if (DeserializeNextTag())
             {
@@ -931,6 +935,10 @@ namespace UELib.Core
 
                             _Buffer.Seek(tag._PropertyValuePosition, SeekOrigin.Begin);
                             string value = tag.TryDeserializeDefaultPropertyValue(tag.Type, deserializeFlags);
+                            LibServices.LogService.SilentAssert(_Buffer.Position == tag._PropertyValuePosition + tag.Size,
+                                $"PropertyTag value size error for nested '{Name}.{tag.Name}'");
+                            // The next tag starts after this one, even if its value was not read completely.
+                            _Buffer.Seek(tag._PropertyValuePosition + tag.Size, SeekOrigin.Begin);
 
                             return $"{tagExpr}={value}";
                         }
