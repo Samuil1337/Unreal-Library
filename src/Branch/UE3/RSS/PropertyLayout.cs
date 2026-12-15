@@ -123,7 +123,8 @@ namespace UELib.Branch.UE3.RSS
                     return false;
                 }
 
-                _Size = super._Size;
+                // C++ pads a super, also before a byte that would fit into the padding.
+                _Size = Align(super._Size, 4);
                 _Alignment = Math.Max(_Alignment, super._Alignment);
             }
 
@@ -188,12 +189,6 @@ namespace UELib.Branch.UE3.RSS
                 _Slots.Add(new Slot { Property = property, Offset = offset, ElementSize = elementSize });
                 _Size = offset + elementSize * GetArrayDim(property);
                 _Alignment = Math.Max(_Alignment, alignment);
-            }
-
-            // A class without properties keeps the padded size of its C++ type.
-            if (uStruct is UClass && _Slots.Count == 0)
-            {
-                _Size = Align(_Size, 4);
             }
 
             if (s_simdStructs.Contains(uStruct.GetPath()))
