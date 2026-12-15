@@ -161,6 +161,13 @@ namespace UELib.Core
                         LinkedIfNest.HasElseNest = null;
                     }
 
+                    var innerLoop = Decompiler.FindInnerLoop()?.Creator as JumpToken;
+                    var conditionalLoop = innerLoop as JumpIfNotToken;
+                    if (conditionalLoop?.LoopEnd == this)
+                    {
+                        return string.Empty;
+                    }
+
                     // Break offset!
                     if (CodeOffset >= Position)
                     {
@@ -183,11 +190,10 @@ namespace UELib.Core
                             return "break";
                         }
 
-                        if (Decompiler.IsWithinNest(NestManager.Nest.NestType.ForEach)?.Creator is JumpToken
-                            iteratorToken)
+                        if (innerLoop != null && conditionalLoop == null)
                         {
                             // Jumps to the end of the foreach ?
-                            if (CodeOffset == iteratorToken.CodeOffset)
+                            if (CodeOffset == innerLoop.CodeOffset)
                             {
                                 if (Decompiler.PreviousToken is IteratorNextToken)
                                 {
@@ -208,6 +214,15 @@ namespace UELib.Core
                                 Decompiler._CanAddSemicolon = true;
                                 return "continue";
                             }
+                        }
+
+                        // A break within a switch would only leave the switch.
+                        if (CodeOffset == conditionalLoop?.CodeOffset && !Decompiler.IsSwitchInInnerLoop())
+                        {
+                            NoJumpLabel();
+                            SetEndComment();
+                            Decompiler._CanAddSemicolon = true;
+                            return "break";
                         }
 
                         if (Decompiler.IsWithinNest(NestManager.Nest.NestType.Loop)?.Creator is JumpToken destJump)
@@ -277,6 +292,14 @@ namespace UELib.Core
                         return "";
                     }
 
+                    if (CodeOffset == conditionalLoop?.ContinueOffset)
+                    {
+                        NoJumpLabel();
+                        Decompiler.PreComment = string.Empty;
+                        Decompiler._CanAddSemicolon = true;
+                        return "continue";
+                    }
+
                     // This is an implicit GoToToken.
                     Decompiler._CanAddSemicolon = true;
                     return $"goto {UDecompilingState.OffsetLabelName(CodeOffset)}";
@@ -338,6 +361,18 @@ namespace UELib.Core
             {
                 public bool IsLoop;
 
+                /// <summary>
+                /// The jump back to this condition, if this is the condition of a 'while' or 'for' loop.
+                /// </summary>
+                public JumpToken LoopEnd;
+
+                /// <summary>
+                /// The last statement of the loop, if the loop can be expressed as a 'for' loop.
+                /// </summary>
+                public Token LoopIncrement;
+
+                public int ContinueOffset => LoopIncrement?.Position ?? Position;
+
                 public override void PostDeserialized()
                 {
                     base.PostDeserialized();
@@ -367,6 +402,12 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     string condition = DecompileNext();
+
+                    if (LoopEnd != null)
+                    {
+                        BeginLoop();
+                        return $"while({condition})";
+                    }
 
                     // Check if we are jumping to the start of a JumpIfNot token.
                     // if true, we can assume that this (If) statement is contained within a loop.
@@ -426,6 +467,7 @@ namespace UELib.Core
                                      ifEndJump.CodeOffset != elseStartToken.Position &&
                                      ifEndJump.CodeOffset > elseStartToken.Position &&
                                      !ifEndJump.MarkedAsSwitchBreak &&
+                                     !IsContinue(ifEndJump) &&
                                      !HasInnerJumpToOffset(CodeOffset, i))
                             {
                                 // Most likely an if-else, mark it as such and let the rest of the logic figure it out further
@@ -460,6 +502,37 @@ namespace UELib.Core
                         Position, CodeOffset, this
                     );
                     return output;
+                }
+
+                /// <summary>
+                /// Decompiles this condition as the header of a 'for' loop, with the preceding statement as its initializer.
+                /// </summary>
+                internal string DecompileFor(string initializer)
+                {
+                    string condition = DecompileNext();
+
+                    int conditionEndIndex = Decompiler.CurrentTokenIndex;
+                    Decompiler.CurrentTokenIndex = Decompiler.DeserializedTokens.IndexOf(LoopIncrement);
+                    string increment = LoopIncrement.Decompile();
+                    Decompiler.CurrentTokenIndex = conditionEndIndex;
+
+                    BeginLoop();
+                    return $"for({initializer}; {condition}; {increment})";
+                }
+
+                private void BeginLoop()
+                {
+                    SetEndComment();
+                    Decompiler._CanAddSemicolon = false;
+                    Decompiler._Nester.AddNest(NestManager.Nest.NestType.Loop, Position, CodeOffset, this);
+                }
+
+                // Whether the jump is all there is to this 'if', and continues the loop that we are in.
+                private bool IsContinue(JumpToken jump)
+                {
+                    return jump.Position == Position + Size
+                           && Decompiler.FindInnerLoop()?.Creator is JumpIfNotToken loop
+                           && jump.CodeOffset == loop.ContinueOffset;
                 }
 
                 private bool HasInnerJumpToOffset(int targetOffset, int elseStartTokenIndex)

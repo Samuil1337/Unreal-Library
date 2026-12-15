@@ -15,6 +15,7 @@ namespace Eliot.UELib.Test;
 public class ByteCodeDecompilerTests
 {
     private const byte
+        LocalVariable = 0x00,
         Return = 0x04,
         Switch = 0x05,
         Jump = 0x06,
@@ -110,6 +111,76 @@ public class ByteCodeDecompilerTests
             script);
     }
 
+    [TestMethod]
+    public void TestWhile()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Jump, "loop");
+        script.Label("endIf");
+        script.Emit(JumpIfNot, "next", True);
+        script.Emit(Jump, "end");
+        script.Label("next");
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile("while(true) { if(true) { continue; } if(true) { break; } 0 = 1; } return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestFor()
+    {
+        int local = GetObjectIndex("localInt");
+
+        var script = new ScriptWriter();
+        script.Emit(Let, LocalVariable, local, Zero);
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Jump, "increment");
+        script.Label("endIf");
+        script.Emit(Let, Zero, One);
+        script.Label("increment");
+        script.Emit(Let, LocalVariable, local, One);
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "for(localInt = 0; true; localInt = 1) { if(true) { continue; } 0 = 1; } return 0;",
+            script);
+    }
+
+    /// <summary>
+    ///     A break would only leave the switch.
+    /// </summary>
+    [TestMethod]
+    public void TestLoopExitWithinSwitch()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Jump, "end");
+        script.Label("endIf");
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        string output = Regex.Replace(Decompile(script), @"\s+", " ");
+        StringAssert.Contains(output, "goto J0x");
+    }
+
     // The decompiler ends every default with a break, regardless of whether it has one already.
     private static void AssertDecompile(string expected, ScriptWriter script)
     {
@@ -158,6 +229,13 @@ public class ByteCodeDecompilerTests
         {
             File.Delete(tempPath);
         }
+    }
+
+    private static int GetObjectIndex(string name)
+    {
+        using var package = PackageTestsUDK.GetScriptPackageLinker();
+        package.InitializePackage();
+        return (int)package.FindObject<UIntProperty>(name);
     }
 
     private class ScriptWriter

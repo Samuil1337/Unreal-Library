@@ -161,6 +161,8 @@ namespace UELib.Core
                 {
                     _Container.MaybeDisposeBuffer();
                 }
+
+                LinkLoops();
             }
 
             private void DeserializeDebugToken()
@@ -385,6 +387,96 @@ namespace UELib.Core
                                                   && nest.Creator.Position > begin?.Position);
             }
 
+            // Finds the innermost loop that was decompiled to a loop statement, and not to an 'if' with a 'goto'.
+            private NestManager.Nest FindInnerLoop()
+            {
+                return _NestChain.FindLast(IsLoopStatement);
+            }
+
+            private bool IsSwitchInInnerLoop()
+            {
+                return _NestChain.FindLastIndex(nest => nest.Type == NestManager.Nest.NestType.Switch)
+                       > _NestChain.FindLastIndex(IsLoopStatement);
+            }
+
+            private static bool IsLoopStatement(NestManager.Nest nest)
+            {
+                return nest.Type == NestManager.Nest.NestType.ForEach
+                       || nest.Type == NestManager.Nest.NestType.Loop && ((JumpIfNotToken)nest.Creator).LoopEnd != null;
+            }
+
+            /// <summary>
+            /// Recognizes the conditions that begin a 'while' or 'for' loop.
+            ///
+            /// Both compile to a condition that skips past a closing jump back to that condition.
+            /// In a 'for' loop the increment precedes the closing jump, and any 'continue' jumps to the increment.
+            /// </summary>
+            private void LinkLoops()
+            {
+                var statements = new List<Token>();
+                foreach (var token in DeserializedTokens)
+                {
+                    var last = statements.LastOrDefault();
+                    if (last == null || token.Position >= last.Position + last.Size) statements.Add(token);
+                }
+
+                var jumps = statements.OfType<JumpToken>().ToList();
+                var loops = jumps.OfType<JumpIfNotToken>().ToList();
+                foreach (var loop in loops)
+                {
+                    loop.LoopEnd = jumps.Find(jump => jump.GetType() == typeof(JumpToken)
+                                                      && jump.CodeOffset == loop.Position
+                                                      && jump.Position + jump.Size == loop.CodeOffset);
+                }
+
+                foreach (var loop in loops.Where(loop => loop.LoopEnd != null))
+                {
+                    int index = statements.IndexOf(loop);
+                    var increment = statements[statements.IndexOf(loop.LoopEnd) - 1];
+                    if (index > 0 && increment != loop && IsForLoop(statements[index - 1], increment))
+                    {
+                        // A 'for' has no place for a label on its condition, increment, or end,
+                        // so the increment may only be reached with a 'continue'.
+                        bool needsLabel = jumps.Exists(jump =>
+                            (jump != loop.LoopEnd && jump.CodeOffset == loop.Position)
+                            || jump.CodeOffset == loop.LoopEnd.Position
+                            || (jump.CodeOffset == increment.Position && !IsInnerLoopOf(loop, jump)));
+                        if (!needsLabel) loop.LoopIncrement = increment;
+                    }
+
+                    // The closing jump, and every 'continue' to the condition of a 'while' don't need a label.
+                    foreach (var _ in jumps.Where(jump => jump.GetType() == typeof(JumpToken)
+                                                          && jump.CodeOffset == loop.Position
+                                                          && IsInnerLoopOf(loop, jump)))
+                    {
+                        _Labels.Remove(_Labels.Find(label => label.Position == loop.Position));
+                    }
+                }
+
+                // Whether the jump is in the loop, and not in another loop within that loop.
+                bool IsInnerLoopOf(JumpToken loop, JumpToken jump)
+                {
+                    return jump.Position > loop.Position
+                           && jump.Position < loop.CodeOffset
+                           && !jumps.Exists(inner => (inner is IteratorToken || inner is DynamicArrayIteratorToken
+                                                                             || (inner as JumpIfNotToken)?.LoopEnd != null)
+                                                     && inner.Position > loop.Position
+                                                     && inner.Position < jump.Position
+                                                     && inner.CodeOffset > jump.Position);
+                }
+            }
+
+            // Whether the statements assign and then modify the same variable, e.g. "i = 0" and "++i".
+            private bool IsForLoop(Token initializer, Token increment)
+            {
+                return initializer is LetToken
+                       && (increment is LetToken
+                           || increment is NativeFunctionToken call && call.NativeItem.Type != FunctionType.Function)
+                       && DeserializedTokens[DeserializedTokens.IndexOf(initializer) + 1] is FieldToken variable
+                       && DeserializedTokens[DeserializedTokens.IndexOf(increment) + 1] is FieldToken modified
+                       && variable.Object == modified.Object;
+            }
+
             public void InitDecompile()
             {
                 _NestChain.Clear();
@@ -530,6 +622,13 @@ namespace UELib.Core
                     {
                         //Decompile chain==========
                         {
+                            // The increment was already decompiled as part of the header of its loop.
+                            if (FindInnerLoop()?.Creator is JumpIfNotToken innerLoop
+                                && innerLoop.LoopIncrement == PeekToken)
+                            {
+                                CurrentTokenIndex = DeserializedTokens.IndexOf(innerLoop.LoopEnd) - 1;
+                            }
+
                             string tokenOutput;
                             var newToken = NextToken;
                             int tokenBeginIndex = CurrentTokenIndex;
@@ -564,6 +663,14 @@ namespace UELib.Core
                             try
                             {
                                 tokenOutput = newToken.Decompile();
+                                if (newToken is LetToken
+                                    && CurrentTokenIndex + 1 < DeserializedTokens.Count
+                                    && PeekToken is JumpIfNotToken forLoop
+                                    && forLoop.LoopIncrement != null)
+                                {
+                                    tokenOutput = ((JumpIfNotToken)NextToken).DecompileFor(tokenOutput);
+                                }
+
                                 if (CurrentTokenIndex + 1 < DeserializedTokens.Count &&
                                     PeekToken is EndOfScriptToken)
                                 {
