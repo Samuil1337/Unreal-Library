@@ -462,7 +462,9 @@ namespace UELib.Core
                     Type == PropertyType.Vector ||
                     Type == PropertyType.Rotator ||
                     Type == PropertyType.ComponentProperty ||
-                    Type == PropertyType.GuidProperty ||
+                    // Batman2 stores the name, size and index of guid tags.
+                    (Type == PropertyType.GuidProperty &&
+                     _Buffer.Package.Build != UnrealPackage.GameBuild.BuildName.Batman2) ||
                     (Type == PropertyType.BoolProperty &&
                      _Buffer.Package.Build == UnrealPackage.GameBuild.BuildName.Batman4))
                 {
@@ -1153,8 +1155,8 @@ namespace UELib.Core
 #if BATMAN
                 case PropertyType.GuidProperty:
                     {
-                        propertyValue = LegacyDeserializeDefaultBinaryStructValue(
-                            UStructProperty.PropertyValueSerializer.BinaryStructType.Guid, deserializeFlags);
+                        propertyValue = $"({LegacyDeserializeDefaultBinaryStructValue(
+                            UStructProperty.PropertyValueSerializer.BinaryStructType.Guid, deserializeFlags)})";
                         break;
                     }
 #endif
