@@ -41,6 +41,8 @@ public class UnrealFunctionTests
         StructCmpEq = 0x32,
         StructMember = 0x35,
         EndOfScript = 0x53,
+        Concat = 112,
+        At = 168,
         Not = 129,
         And = 130,
         Or = 132,
@@ -51,12 +53,13 @@ public class UnrealFunctionTests
         Subtract = 147,
         Equal = 154,
         Increment = 165,
-        Abs = 186;
+        Abs = 186,
+        Dot = 219;
 
     [TestMethod]
     // The right operand of && and || is wrapped in a skip token.
     [DataRow("true && (false || true)", new byte[] { And, True, Skip, 0, 0, Or, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
-    [DataRow("true || false && true", new byte[] { Or, True, Skip, 0, 0, And, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
+    [DataRow("true || (false && true)", new byte[] { Or, True, Skip, 0, 0, And, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
     // Operators of the same precedence are evaluated from left to right.
     [DataRow("1 - (0 + 1)", new byte[] { Subtract, One, Add, Zero, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("1 - 0 + 1", new byte[] { Add, Subtract, One, Zero, EndFunctionParms, One, EndFunctionParms })]
@@ -68,6 +71,13 @@ public class UnrealFunctionTests
     [DataRow("-(~1)", new byte[] { Negate, Complement, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("-(1++)", new byte[] { Negate, Increment, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("1 - ~1", new byte[] { Subtract, One, Complement, One, EndFunctionParms, EndFunctionParms })]
+    // Would be read as a typo.
+    [DataRow("1 - (-1)", new byte[] { Subtract, One, Negate, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 + (-1)", new byte[] { Add, One, IntConst, 0xFF, 0xFF, 0xFF, 0xFF, EndFunctionParms })]
+    // Readers can't be expected to know the precedence of the operators that C lacks.
+    [DataRow("(1 Dot 0) + 1", new byte[] { Add, Dot, One, Zero, EndFunctionParms, One, EndFunctionParms })]
+    [DataRow("1 $ (0 + 1)", new byte[] { Concat, One, Add, Zero, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 $ 0 @ 1", new byte[] { At, Concat, One, Zero, EndFunctionParms, One, EndFunctionParms })]
     // A call is no operation.
     [DataRow("-Abs(1)", new byte[] { Negate, Abs, One, EndFunctionParms, EndFunctionParms })]
     public void TestParentheses(string expected, byte[] expression)
@@ -158,7 +168,10 @@ public class UnrealFunctionTests
             new() { ByteToken = Divide, Name = "/", Type = FunctionType.Operator, OperPrecedence = 16 },
             new() { ByteToken = Add, Name = "+", Type = FunctionType.Operator, OperPrecedence = 20 },
             new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 },
-            new() { ByteToken = Abs, Name = "Abs", Type = FunctionType.Function }
+            new() { ByteToken = Abs, Name = "Abs", Type = FunctionType.Function },
+            new() { ByteToken = Dot, Name = "Dot", Type = FunctionType.Operator, OperPrecedence = 16 },
+            new() { ByteToken = Concat, Name = "$", Type = FunctionType.Operator, OperPrecedence = 40 },
+            new() { ByteToken = At, Name = "@", Type = FunctionType.Operator, OperPrecedence = 40 }
         ];
 
         return new NativesTablePackage
