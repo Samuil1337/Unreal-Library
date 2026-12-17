@@ -251,7 +251,8 @@ namespace UELib.Core
                             }
                         }
 
-                        if (tempLinkedIf != null)
+                        // An else never leaves the switch that it is in.
+                        if (tempLinkedIf != null && !JumpsOutOfSwitch())
                         {
                             // Would this potential else scope break out of one of its parent scope
                             foreach (var nest in Decompiler._Nester.Nests)
@@ -318,28 +319,18 @@ namespace UELib.Core
 
                 public bool JumpsOutOfSwitch()
                 {
-                    Token t;
+                    var nestedSwitches = 0;
                     for (int i = Decompiler.DeserializedTokens.IndexOf(this) + 1;
                          i < Decompiler.DeserializedTokens.Count &&
-                         (t = Decompiler.DeserializedTokens[i]).Position <= CodeOffset;
+                         Decompiler.DeserializedTokens[i].Position < CodeOffset;
                          i++)
                     {
-                        // Skip switch nests
-                        if (t is SwitchToken)
+                        var token = Decompiler.DeserializedTokens[i];
+                        if (token is SwitchToken)
                         {
-                            var switchBalance = 1;
-                            for (i += 1;
-                                 i < Decompiler.DeserializedTokens.Count && switchBalance > 0 &&
-                                 (t = Decompiler.DeserializedTokens[i]).Position <= CodeOffset;
-                                 i++)
-                            {
-                                if (t is CaseToken ct && ct.IsDefault)
-                                    switchBalance -= 1;
-                                else if (t is SwitchToken)
-                                    switchBalance += 1;
-                            }
+                            ++nestedSwitches;
                         }
-                        else if (t is CaseToken ct && ct.IsDefault && CodeOffset > ct.Position)
+                        else if (token is CaseToken { IsDefault: true } && nestedSwitches-- == 0)
                         {
                             return true;
                         }

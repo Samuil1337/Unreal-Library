@@ -331,6 +331,59 @@ public class ByteCodeDecompilerTests
         AssertDecompile("do { switch(0) { case 0: 0 = 1; break; default: break; } } until(true); return 0;", script);
     }
 
+    [TestMethod]
+    public void TestBreakAtEndOfNestedIfInSwitch()
+    {
+        var script = new ScriptWriter();
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Let, One, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("endIf");
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "switch(0) { case 0: if(true) { 0 = 1; if(true) { 1 = 0; break; } } 0 = 0; break; default: break; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestElseWithAdjacentSwitches()
+    {
+        var script = new ScriptWriter();
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "endIf");
+        script.Label("else");
+        foreach (string name in new[] { "first", "second" })
+        {
+            script.Emit(Switch, 0, (byte)0, Zero);
+            script.Emit(Case, $"{name}Default", Zero);
+            script.Emit(Let, One, Zero);
+            script.Emit(Jump, $"{name}End");
+            script.Label($"{name}Default");
+            script.Emit(Case, (byte)0xFF, (byte)0xFF);
+            script.Label($"{name}End");
+        }
+
+        script.Emit(Let, Zero, Zero);
+        script.Label("endIf");
+        script.Emit(Return, Zero);
+
+        const string expectedSwitch = "switch(0) { case 0: 1 = 0; break; default: break; }";
+        AssertDecompile(
+            $"if(true) {{ 0 = 1; }} else {{ {expectedSwitch} {expectedSwitch} 0 = 0; }} return 0;",
+            script);
+    }
+
     /// <summary>
     ///     A break would only leave the switch.
     /// </summary>
