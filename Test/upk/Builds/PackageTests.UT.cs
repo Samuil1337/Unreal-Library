@@ -100,6 +100,11 @@ namespace Eliot.UELib.Test.Builds
                     "(Scale=(X=1.0000000,Y=2.0000000,Z=3.0000000),SheerRate=5.0000000,SheerAxis=ZY)");
                 AssertPropertyTagFormat(defaults, "Color",
                     "(R=80,G=40,B=20,A=160)");
+                AssertPropertyTagFormat(defaults, "Struct",
+                    "(Byte=1,Int=1,Float=1.0000000,NameProperty=\"Name\",String=\"String\"," +
+                    "Object=Class'TestUC1.DefaultProperties',MetaClass=Class'TestUC1.DefaultProperties'," +
+                    "ByteFixedArray=0,ByteFixedArray(1)=0,Vector=(X=1.0000000,Y=2.0000000,Z=3.0000000)," +
+                    "ByteArray=none,Enum=1,Struct2=(Byte=1))");
             }
 
             using var linker = GetScriptPackageLinker();

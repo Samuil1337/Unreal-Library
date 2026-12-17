@@ -474,7 +474,7 @@ namespace UELib.Core
                     case UnknownObject _ when _Buffer.Length >= 12
                                               && IsTemplate()
                                               && (((string)Class!.Name).EndsWith("Component")
-                                                  || ((UStruct)Class).EnumerateResolvedSupers().Any(super => super.Name == "Component")):
+                                                  || Class.EnumerateResolvedSupers().Any(super => super.Name == "Component")):
                         {
                             long backupPosition = _Buffer.Position;
 
