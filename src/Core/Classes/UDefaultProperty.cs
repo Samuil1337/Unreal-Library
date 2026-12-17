@@ -932,7 +932,7 @@ namespace UELib.Core
                     nonAtomic:
                         var tag = new UDefaultProperty(_Container, propertySource ?? _Outer)
                         {
-                            _IsOuterUnknown = propertySource == null
+                            _IsOuterUnknown = _IsOuterUnknown || propertySource == null
                         };
                         if (!tag.Deserialize())
                         {

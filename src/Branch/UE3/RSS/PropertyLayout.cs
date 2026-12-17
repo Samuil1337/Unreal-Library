@@ -13,10 +13,10 @@ namespace UELib.Branch.UE3.RSS
     /// </summary>
     public sealed class PropertyLayout
     {
-        // Aligned to 16 bytes in C++, which isn't serialized.
+        // Aligned to 16 bytes in C++, which isn't serialized. The engine only compares their names.
         private static readonly HashSet<string> s_simdStructs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Core.Object.Plane", "Core.Object.Quat", "Core.Object.Matrix", "Core.Object.Vector4", "Core.Object.SHVector"
+            "Plane", "Quat", "Matrix", "Vector4", "SHVector"
         };
 
         private static readonly ConditionalWeakTable<UStruct, PropertyLayout> s_layouts = new ConditionalWeakTable<UStruct, PropertyLayout>();
@@ -95,7 +95,11 @@ namespace UELib.Branch.UE3.RSS
             }
 
             // Must come first, the defaults of a struct depend on its own layout.
-            LoadOnce(uStruct);
+            if (!LoadOnce(uStruct))
+            {
+                return null;
+            }
+
             if (s_layouts.TryGetValue(uStruct, out var layout))
             {
                 return layout;
@@ -107,14 +111,13 @@ namespace UELib.Branch.UE3.RSS
                 return null;
             }
 
-            s_layouts.Add(uStruct, layout);
-            return layout;
+            return s_layouts.GetValue(uStruct, _ => layout);
         }
 
         /// <returns>false if the type of a super or property could not be resolved.</returns>
         private bool Link(UStruct uStruct)
         {
-            _Alignment = uStruct is UClass ? 1 : 4;
+            _Alignment = 4;
             if (uStruct.Super != null)
             {
                 var super = Get(uStruct.Super);
@@ -132,7 +135,11 @@ namespace UELib.Branch.UE3.RSS
             foreach (var field in uStruct.EnumerateFields())
             {
                 // Also required to get to the next field.
-                LoadOnce(field);
+                if (!LoadOnce(field))
+                {
+                    return false;
+                }
+
                 if (!(field is UProperty property))
                 {
                     continue;
@@ -191,7 +198,7 @@ namespace UELib.Branch.UE3.RSS
                 _Alignment = Math.Max(_Alignment, alignment);
             }
 
-            if (s_simdStructs.Contains(uStruct.GetPath()))
+            if (s_simdStructs.Contains(uStruct.Name))
             {
                 _Alignment = 16;
             }
@@ -200,12 +207,14 @@ namespace UELib.Branch.UE3.RSS
         }
 
         // Tags are deserialized while the package is being loaded, possibly before their declarations.
-        private static void LoadOnce(UObject obj)
+        private static bool LoadOnce(UObject obj)
         {
             if (obj.DeserializationState == 0)
             {
                 obj.Load();
             }
+
+            return !obj.DeserializationState.HasFlag(UObject.ObjectState.Errorlized);
         }
 
         private static int GetArrayDim(UProperty property) => Math.Max(property.ArrayDim, 1);
