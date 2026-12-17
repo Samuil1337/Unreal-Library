@@ -12,6 +12,8 @@ namespace Eliot.UELib.Test;
 ///     Tests the decompilation of control flow using hand-assembled UE3 byte-code.
 /// </summary>
 [TestClass]
+// UDecompilingState.Tabs is shared by all threads.
+[DoNotParallelize]
 public class ByteCodeDecompilerTests
 {
     private const byte
@@ -27,6 +29,7 @@ public class ByteCodeDecompilerTests
         True = 0x27,
         IteratorPop = 0x30,
         IteratorNext = 0x31,
+        DebugInfo = 0x41,
         EndOfScript = 0x53,
         DynArrayIterator = 0x58;
 
@@ -94,11 +97,10 @@ public class ByteCodeDecompilerTests
         script.Emit(JumpIfNot, "else", True);
         script.Emit(Switch, 0, (byte)0, Zero);
         script.Emit(Case, "default", Zero);
-        script.Emit(Jump, "endSwitch");
+        script.Emit(Return, One);
         script.Label("default");
         script.Emit(Case, (byte)0xFF, (byte)0xFF);
         script.Emit(Let, Zero, One);
-        script.Label("endSwitch");
         script.Emit(Jump, "endIf");
         script.Label("else");
         script.Emit(Let, One, Zero);
@@ -106,8 +108,72 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "if(true) { switch(0) { case 0: break; default: 0 = 1; break; } } else { 1 = 0; } return 0;",
+            "if(true) { switch(0) { case 0: return 1; default: 0 = 1; break; } } else { 1 = 0; } return 0;",
             script);
+    }
+
+    [TestMethod]
+    public void TestElseInDynamicArrayForEach()
+    {
+        var script = new ScriptWriter();
+        script.Emit(DynArrayIterator, True, True, (byte)0, Nothing, "end");
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "next");
+        script.Label("else");
+        script.Emit(Let, One, Zero);
+        script.Label("next");
+        script.Emit(IteratorNext);
+        script.Label("end");
+        script.Emit(IteratorPop);
+        script.Emit(Return, Zero);
+
+        AssertDecompile("foreach true(true) { if(true) { 0 = 1; } else { 1 = 0; } } return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestReturnInForEachWithDebugInfo()
+    {
+        var script = new ScriptWriter();
+        script.Emit(DynArrayIterator, True, True, (byte)0, Nothing, "end");
+        script.Emit(IteratorPop);
+        EmitDebugInfo(script);
+        script.Emit(Return, One);
+        script.Emit(IteratorNext);
+        script.Label("end");
+        script.Emit(IteratorPop);
+        script.Emit(Let, Zero, One);
+
+        AssertDecompile("foreach true(true) { return 1; } 0 = 1;", script);
+    }
+
+    /// <summary>
+    ///     The default case of a switch without a break is no jump over an else.
+    /// </summary>
+    [TestMethod]
+    public void TestSwitchWithoutBreakAtEndOfIf()
+    {
+        var script = new ScriptWriter();
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "case1", Zero);
+        script.Emit(Let, Zero, One);
+        script.Label("case1");
+        script.Emit(Case, "default", One);
+        script.Emit(Let, One, Zero);
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endIf");
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Return, Zero);
+
+        AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; default: break; } } 0 = 0; return 0;", script);
+    }
+
+    private static void EmitDebugInfo(ScriptWriter script)
+    {
+        script.Emit(DebugInfo, (byte)100, (byte)0, (byte)0, (byte)0);
+        script.Emit((byte)1, (byte)0, (byte)0, (byte)0, (byte)0, (byte)0, (byte)0, (byte)0, (byte)0);
     }
 
     [TestMethod]

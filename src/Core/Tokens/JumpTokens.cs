@@ -202,7 +202,8 @@ namespace UELib.Core
                                 return "break";
                             }
 
-                            if (Decompiler.TokenAt(CodeOffset) is IteratorNextToken)
+                            // The end of an if jumps there too, if an else follows.
+                            if (tempLinkedIf == null && Decompiler.TokenAt(CodeOffset) is IteratorNextToken)
                             {
                                 NoJumpLabel();
                                 SetEndComment();
@@ -416,7 +417,8 @@ namespace UELib.Core
                         var elseStartToken = Decompiler.DeserializedTokens[i];
 
                         // Test to see if this JumpIfNotToken is the if part of an if-else nest
-                        if (elseStartToken.Position == CodeOffset && prevToken is JumpToken ifEndJump)
+                        // The default case of a switch without a break is no jump over an else.
+                        if (elseStartToken.Position == CodeOffset && prevToken is JumpToken ifEndJump and not CaseToken)
                         {
                             if (elseStartToken is CaseToken && ifEndJump.JumpsOutOfSwitch())
                             {
@@ -684,7 +686,7 @@ namespace UELib.Core
                     // A return pops every foreach that it is nested in.
                     var nextToken = Decompiler.DeserializedTokens
                         .Skip(Decompiler.CurrentTokenIndex + 1)
-                        .FirstOrDefault(token => !(token is IteratorPopToken));
+                        .FirstOrDefault(token => !(token is IteratorPopToken || token is DebugInfoToken));
                     if (Decompiler.PreviousToken is IteratorNextToken
                         || nextToken is ReturnToken)
                     {
