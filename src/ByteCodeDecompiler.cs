@@ -696,7 +696,8 @@ namespace UELib.Core
                                     tokenOutput = ((JumpIfNotToken)NextToken).DecompileFor(tokenOutput);
                                 }
 
-                                if (CurrentTokenIndex + 1 < DeserializedTokens.Count &&
+                                // Not every compiler ends the script with an EndOfScriptToken, e.g. UT99 and Batman: Arkham City
+                                if (CurrentTokenIndex + 1 == DeserializedTokens.Count ||
                                     PeekToken is EndOfScriptToken)
                                 {
                                     var firstToken = newToken is DebugInfoToken ? lastStatementToken : newToken;

@@ -120,6 +120,24 @@ namespace Eliot.UELib.Test.Builds
         }
 
         [TestMethod]
+        public void TestImplicitReturn()
+        {
+            using var linker = GetScriptPackageLinker();
+            linker.InitializePackage();
+
+            var function = linker.FindObject<UFunction>("Backslash_PreStr");
+            Assert.IsNotNull(function);
+
+            string[] statements = function.ByteCodeManager.Decompile()
+                .Split('\n')
+                .Select(line => line.Trim())
+                .ToArray();
+
+            // The compiler added the last return.
+            CollectionAssert.AreEqual(new[] { "return true;", "//return;" }, statements[^2..]);
+        }
+
+        [TestMethod]
         public void TestMusicContent()
         {
             using var linker = GetMusicPackageLinker("Foregone.umx");
