@@ -98,6 +98,11 @@ namespace Eliot.UELib.Test.Builds
                     "YPlane=(W=4.0000000,X=5.0000000,Y=6.0000000,Z=7.0000000)," +
                     "ZPlane=(W=8.0000000,X=9.0000000,Y=10.0000000,Z=11.0000000)," +
                     "WPlane=(W=12.0000000,X=13.0000000,Y=14.0000000,Z=15.0000000))");
+                AssertPropertyTagFormat(defaults, "Struct",
+                    "(Byte=1,Int=1,Float=1.0000000,NameProperty=\"Name\",String=\"String\"," +
+                    "Object=Class'TestUC2.DefaultProperties',MetaClass=Class'TestUC2.DefaultProperties'," +
+                    "ByteFixedArray=0,ByteFixedArray[1]=0,Vector=(X=1.0000000,Y=2.0000000,Z=3.0000000)," +
+                    "ByteArray=none,Enum=1,Struct2=(Byte=1))");
             }
 
             void AssertFunctionDelegateTokens(UnrealPackage linker)
