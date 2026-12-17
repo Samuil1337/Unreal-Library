@@ -66,10 +66,16 @@ namespace UELib.Core
                 return string.Empty;
             }
 
-            string arraySizeDecl = ArrayEnum != null
-                ? ArrayEnum.GetFriendlyType()
-                : ArrayDim.ToString(CultureInfo.InvariantCulture);
-            return $"[{arraySizeDecl}]";
+            if (ArrayEnum == null)
+            {
+                return $"[{ArrayDim.ToString(CultureInfo.InvariantCulture)}]";
+            }
+
+            // Sized by one of the enum's values, unless that is the last one (the implicit _MAX)
+            string arraySizeValue = ArrayEnum.Names != null && ArrayDim < ArrayEnum.Names.Count - 1
+                ? $".{ArrayEnum.Names[ArrayDim]}"
+                : string.Empty;
+            return $"[{ArrayEnum.GetFriendlyType()}{arraySizeValue}]";
         }
 
         private string FormatAccess()
