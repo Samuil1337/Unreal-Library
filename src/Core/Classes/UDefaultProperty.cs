@@ -852,7 +852,7 @@ namespace UELib.Core
 
                             // Within a struct, to be inlined later on!
                             UDecompilingState.s_inlinedSubObjects.Add(constantObject, false);
-                            propertyValue = $"{Name}={constantObject.Name}";
+                            propertyValue = constantObject.Name;
 
                             break;
                         }
