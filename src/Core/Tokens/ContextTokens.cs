@@ -63,17 +63,17 @@ namespace UELib.Core
 
                 public override string Decompile()
                 {
+                    string context = DecompileNext();
+                    var memberToken = NextToken();
+                    string member = memberToken.Decompile();
                     if (Property is UConst uConst)
                     {
-                        Decompiler.PreComment = $"Const:{uConst.Value}";
-                        return $"{DecompileNext()}.{Property.Name}";
+                        Decompiler.PreComment = $"// Const:{uConst.Value}";
+                        return $"{context}.{Property.Name}";
                     }
 
-                    string context = DecompileNext();
                     // The compiler replaces a constant with its value, e.g. "Pawn.TRACEFLAG_Blocking"
-                    bool isConstant = IsConstant(Decompiler.PeekToken);
-                    string member = DecompileNext();
-                    return isConstant ? member : $"{context}.{member}";
+                    return IsConstant(memberToken) ? member : $"{context}.{member}";
                 }
 
                 private static bool IsConstant(Token token)
@@ -91,7 +91,19 @@ namespace UELib.Core
                         or NameConstToken
                         or ObjectConstToken
                         or VectorConstToken
-                        or RotationConstToken;
+                        or RotationConstToken
+                        or RangeConstToken
+                        or NoneToken
+#if DNF
+                        or Branch.UE2.DNF.Tokens.IntConstWordToken
+                        or Branch.UE2.DNF.Tokens.VectorConstZeroToken
+                        or Branch.UE2.DNF.Tokens.VectorConstUnitZToken
+                        or Branch.UE2.DNF.Tokens.RotConstZeroToken
+                        or Branch.UE2.DNF.Tokens.RotConstPitchToken
+                        or Branch.UE2.DNF.Tokens.RotConstYawToken
+                        or Branch.UE2.DNF.Tokens.RotConstRollToken
+#endif
+                        ;
                 }
             }
 
