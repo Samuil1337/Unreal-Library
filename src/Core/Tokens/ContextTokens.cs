@@ -69,7 +69,29 @@ namespace UELib.Core
                         return $"{DecompileNext()}.{Property.Name}";
                     }
 
-                    return $"{DecompileNext()}.{DecompileNext()}";
+                    string context = DecompileNext();
+                    // The compiler replaces a constant with its value, e.g. "Pawn.TRACEFLAG_Blocking"
+                    bool isConstant = IsConstant(Decompiler.PeekToken);
+                    string member = DecompileNext();
+                    return isConstant ? member : $"{context}.{member}";
+                }
+
+                private static bool IsConstant(Token token)
+                {
+                    return token is IntZeroToken
+                        or IntOneToken
+                        or IntConstToken
+                        or IntConstByteToken
+                        or ByteConstToken
+                        or FloatConstToken
+                        or TrueToken
+                        or FalseToken
+                        or StringConstToken
+                        or UnicodeStringConstToken
+                        or NameConstToken
+                        or ObjectConstToken
+                        or VectorConstToken
+                        or RotationConstToken;
                 }
             }
 
