@@ -88,7 +88,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "if(true) { switch(0) { case 0: break; default: return 1; break; break; } 0 = 1; } return 0;",
+            "if(true) { switch(0) { case 0: break; default: return 1; break; } 0 = 1; } return 0;",
             script);
     }
 
