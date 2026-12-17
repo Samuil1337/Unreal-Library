@@ -228,7 +228,7 @@ namespace UELib.Core
                         }
 
                         // A break within a switch would only leave the switch.
-                        if (CodeOffset == conditionalLoop?.CodeOffset && !Decompiler.IsSwitchInInnerLoop())
+                        if (CodeOffset == conditionalLoop?.BreakOffset && !Decompiler.IsSwitchInInnerLoop())
                         {
                             NoJumpLabel();
                             SetEndComment();
@@ -251,7 +251,8 @@ namespace UELib.Core
                             }
                         }
 
-                        if (tempLinkedIf != null)
+                        // An else never leaves the switch that it is in.
+                        if (tempLinkedIf != null && !JumpsOutOfSwitch())
                         {
                             // Would this potential else scope break out of one of its parent scope
                             foreach (var nest in Decompiler._Nester.Nests)
@@ -318,28 +319,18 @@ namespace UELib.Core
 
                 public bool JumpsOutOfSwitch()
                 {
-                    Token t;
+                    var nestedSwitches = 0;
                     for (int i = Decompiler.DeserializedTokens.IndexOf(this) + 1;
                          i < Decompiler.DeserializedTokens.Count &&
-                         (t = Decompiler.DeserializedTokens[i]).Position <= CodeOffset;
+                         Decompiler.DeserializedTokens[i].Position < CodeOffset;
                          i++)
                     {
-                        // Skip switch nests
-                        if (t is SwitchToken)
+                        var token = Decompiler.DeserializedTokens[i];
+                        if (token is SwitchToken)
                         {
-                            var switchBalance = 1;
-                            for (i += 1;
-                                 i < Decompiler.DeserializedTokens.Count && switchBalance > 0 &&
-                                 (t = Decompiler.DeserializedTokens[i]).Position <= CodeOffset;
-                                 i++)
-                            {
-                                if (t is CaseToken ct && ct.IsDefault)
-                                    switchBalance -= 1;
-                                else if (t is SwitchToken)
-                                    switchBalance += 1;
-                            }
+                            ++nestedSwitches;
                         }
-                        else if (t is CaseToken ct && ct.IsDefault && CodeOffset > ct.Position)
+                        else if (token is CaseToken { IsDefault: true } && nestedSwitches-- == 0)
                         {
                             return true;
                         }
@@ -383,31 +374,27 @@ namespace UELib.Core
                 public Token LoopIncrement;
 
                 /// <summary>
+                /// Whether this is the condition at the end of a 'do until' loop, which is the only one that jumps back.
+                /// </summary>
+                public bool IsUntil => CodeOffset <= Position;
+
+                /// <summary>
+                /// The offset that a 'break' within the loop jumps to.
+                /// </summary>
+                public int BreakOffset => IsUntil ? Position + Size : CodeOffset;
+
+                /// <summary>
                 /// Whether a jump to the offset continues the loop.
                 /// In a 'while' loop the compiler jumps to the closing jump, which leads back to the condition.
                 /// </summary>
                 public bool IsContinueOffset(int offset)
                 {
-                    return LoopIncrement != null
-                        ? offset == LoopIncrement.Position
-                        : offset == LoopEnd.Position || offset == Position;
-                }
-
-                public override void PostDeserialized()
-                {
-                    base.PostDeserialized();
-                    // Add jump label for 'do until' jump pattern
-                    if ((CodeOffset & ushort.MaxValue) < Position)
+                    if (LoopIncrement != null)
                     {
-                        Decompiler._Labels.Add
-                        (
-                            new ULabelEntry
-                            {
-                                Name = UDecompilingState.OffsetLabelName(CodeOffset),
-                                Position = CodeOffset
-                            }
-                        );
+                        return offset == LoopIncrement.Position;
                     }
+
+                    return offset == Position || offset == LoopEnd?.Position;
                 }
 
                 public override void Deserialize(IUnrealStream stream)
@@ -423,6 +410,12 @@ namespace UELib.Core
                 {
                     string condition = DecompileNext();
 
+                    if (IsUntil)
+                    {
+                        Decompiler.MarkSemicolon();
+                        return $"until({condition})";
+                    }
+
                     if (LoopEnd != null)
                     {
                         BeginLoop();
@@ -434,7 +427,8 @@ namespace UELib.Core
                     IsLoop = false;
                     for (int i = Decompiler.CurrentTokenIndex + 1; i < Decompiler.DeserializedTokens.Count; ++i)
                     {
-                        if (Decompiler.DeserializedTokens[i] is JumpToken jt && jt.CodeOffset == Position)
+                        if (Decompiler.DeserializedTokens[i] is JumpToken jt && jt.CodeOffset == Position
+                            && jt is not JumpIfNotToken { IsUntil: true })
                         {
                             IsLoop = true;
                             break;
@@ -447,18 +441,7 @@ namespace UELib.Core
                         Decompiler.PreComment += " [Loop If]";
                     }
 
-                    string output;
-                    if ((CodeOffset & ushort.MaxValue) < Position)
-                    {
-                        string labelName = UDecompilingState.OffsetLabelName(CodeOffset);
-                        var gotoStatement = $"{UDecompilingState.Tabs}{UnrealConfig.Indention}goto {labelName}";
-                        // Inverse condition only here as we're explicitly jumping while other cases create proper scopes 
-                        output = $"if(!({condition}))\r\n{gotoStatement}";
-                        Decompiler._CanAddSemicolon = true;
-                        return output;
-                    }
-
-                    output = /*(IsLoop ? "while" : "if") +*/ $"if({condition})";
+                    string output = /*(IsLoop ? "while" : "if") +*/ $"if({condition})";
                     Decompiler._CanAddSemicolon = false;
 
                     if (IsLoop == false)

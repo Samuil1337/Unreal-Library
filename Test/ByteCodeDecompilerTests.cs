@@ -12,6 +12,8 @@ namespace Eliot.UELib.Test;
 ///     Tests the decompilation of control flow using hand-assembled UE3 byte-code.
 /// </summary>
 [TestClass]
+// UDecompilingState.Tabs is shared by all threads.
+[DoNotParallelize]
 public class ByteCodeDecompilerTests
 {
     private const byte
@@ -255,6 +257,130 @@ public class ByteCodeDecompilerTests
 
         AssertDecompile(
             "for(localInt = 0; true; localInt = 1) { if(true) { continue; } 0 = 1; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestDoUntil()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "endIf");
+        script.Label("else");
+        script.Emit(Let, One, Zero);
+        script.Label("endIf");
+        script.Emit(JumpIfNot, "endBreak", True);
+        script.Emit(Jump, "end");
+        script.Label("endBreak");
+        script.Emit(JumpIfNot, "endContinue", True);
+        script.Emit(Jump, "until");
+        script.Label("endContinue");
+        script.Emit(Let, One, One);
+        script.Label("until");
+        script.Emit(JumpIfNot, "loop", True);
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "do { if(true) { 0 = 1; } else { 1 = 0; } if(true) { break; } if(true) { continue; } 1 = 1; } until(true); return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestNestedDoUntil()
+    {
+        int local = GetObjectIndex("localInt");
+
+        var script = new ScriptWriter();
+        script.Emit(Let, LocalVariable, local, Zero);
+        script.Label("outer");
+        script.Label("inner");
+        script.Label("while");
+        script.Emit(JumpIfNot, "endWhile", True);
+        script.Emit(Let, LocalVariable, local, One);
+        script.Emit(Jump, "while");
+        script.Label("endWhile");
+        script.Emit(JumpIfNot, "inner", True);
+        script.Label("empty");
+        script.Emit(JumpIfNot, "empty", True);
+        script.Emit(JumpIfNot, "outer", True);
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "localInt = 0; do { do { while(true) { localInt = 1; } } until(true); do { } until(true); } until(true); return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestSwitchAtEndOfDoUntil()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "until");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("until");
+        script.Emit(JumpIfNot, "loop", True);
+        script.Emit(Return, Zero);
+
+        AssertDecompile("do { switch(0) { case 0: 0 = 1; break; default: break; } } until(true); return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestBreakAtEndOfNestedIfInSwitch()
+    {
+        var script = new ScriptWriter();
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Let, One, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("endIf");
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Label("endSwitch");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "switch(0) { case 0: if(true) { 0 = 1; if(true) { 1 = 0; break; } } 0 = 0; break; default: break; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestElseWithAdjacentSwitches()
+    {
+        var script = new ScriptWriter();
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "endIf");
+        script.Label("else");
+        foreach (string name in new[] { "first", "second" })
+        {
+            script.Emit(Switch, 0, (byte)0, Zero);
+            script.Emit(Case, $"{name}Default", Zero);
+            script.Emit(Let, One, Zero);
+            script.Emit(Jump, $"{name}End");
+            script.Label($"{name}Default");
+            script.Emit(Case, (byte)0xFF, (byte)0xFF);
+            script.Label($"{name}End");
+        }
+
+        script.Emit(Let, Zero, Zero);
+        script.Label("endIf");
+        script.Emit(Return, Zero);
+
+        const string expectedSwitch = "switch(0) { case 0: 1 = 0; break; default: break; }";
+        AssertDecompile(
+            $"if(true) {{ 0 = 1; }} else {{ {expectedSwitch} {expectedSwitch} 0 = 0; }} return 0;",
             script);
     }
 
