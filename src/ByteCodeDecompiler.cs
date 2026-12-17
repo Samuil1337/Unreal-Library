@@ -427,7 +427,8 @@ namespace UELib.Core
             private static bool IsLoopStatement(NestManager.Nest nest)
             {
                 return nest.Type == NestManager.Nest.NestType.ForEach
-                       || nest.Type == NestManager.Nest.NestType.Loop && ((JumpIfNotToken)nest.Creator).LoopEnd != null;
+                       || nest.Type == NestManager.Nest.NestType.Loop
+                       && nest.Creator is JumpIfNotToken loop && (loop.LoopEnd != null || loop.IsUntil);
             }
 
             /// <summary>
@@ -447,7 +448,7 @@ namespace UELib.Core
 
                 var jumps = statements.OfType<JumpToken>().ToList();
                 var loops = jumps.OfType<JumpIfNotToken>().ToList();
-                foreach (var loop in loops)
+                foreach (var loop in loops.Where(loop => !loop.IsUntil))
                 {
                     loop.LoopEnd = jumps.Find(jump => jump.GetType() == typeof(JumpToken)
                                                       && jump.CodeOffset == loop.Position
@@ -487,8 +488,42 @@ namespace UELib.Core
                                                                              || (inner as JumpIfNotToken)?.LoopEnd != null)
                                                      && inner.Position > loop.Position
                                                      && inner.Position < jump.Position
-                                                     && inner.CodeOffset > jump.Position);
+                                                     && inner.CodeOffset > jump.Position)
+                           && !loops.Exists(inner => inner.IsUntil
+                                                     && inner.CodeOffset > loop.Position
+                                                     && inner.CodeOffset <= jump.Position
+                                                     && inner.Position > jump.Position);
                 }
+            }
+
+            /// <summary>
+            /// Begins every 'do until' loop whose first statement is the given token.
+            /// </summary>
+            private string BeginDoLoops(Token token, bool appendNewline)
+            {
+                var output = new StringBuilder();
+                var loops = DeserializedTokens
+                    .OfType<JumpIfNotToken>()
+                    .Where(loop => loop.IsUntil && loop.CodeOffset == token.Position)
+                    .OrderByDescending(loop => loop.Position);
+                foreach (var loop in loops)
+                {
+                    if (appendNewline || output.Length > 0) output.Append("\r\n");
+                    output.Append($"{UDecompilingState.Tabs}do{UnrealConfig.PrintBeginBracket()}");
+                    if (loop == token)
+                    {
+                        output.Append(UnrealConfig.PrintEndBracket());
+                        continue;
+                    }
+
+                    UDecompilingState.AddTab();
+
+                    const NestManager.Nest.NestType type = NestManager.Nest.NestType.Loop;
+                    _NestChain.Add(new NestManager.NestBegin { Position = token.Position, Type = type, Creator = loop });
+                    _Nester.AddNestEnd(type, loop.Position, loop);
+                }
+
+                return output.ToString();
             }
 
             // Whether the statements assign and then modify the same variable, e.g. "i = 0" and "++i".
@@ -661,6 +696,13 @@ namespace UELib.Core
                             // To ensure we print generated labels within a nesting block.
                             string labelsOutput = DecompileLabelForToken(CurrentToken, spewOutput);
                             if (labelsOutput != string.Empty) output.AppendLine(labelsOutput);
+
+                            string loopsOutput = BeginDoLoops(CurrentToken, spewOutput);
+                            if (loopsOutput != string.Empty)
+                            {
+                                output.Append(loopsOutput);
+                                spewOutput = true;
+                            }
 
                             try
                             {
