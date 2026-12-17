@@ -400,11 +400,11 @@ namespace UELib.Core
         }
 
         /// <summary>
-        /// Returns the declaration registered in <see cref="UnrealConfig.ExternalStructs"/> if this struct is an import, otherwise this.
+        /// Returns the declaration registered in <see cref="UnrealPackage.ExternalStructs"/> if this struct is an import, otherwise this.
         /// </summary>
         internal UStruct ResolveImport()
         {
-            return ImportTable != null && UnrealConfig.ExternalStructs?.TryGetValue(GetPath(), out var external) == true
+            return ImportTable != null && Package.ExternalStructs?.TryGetValue(GetPath(), out var external) == true
                 ? external
                 : this;
         }

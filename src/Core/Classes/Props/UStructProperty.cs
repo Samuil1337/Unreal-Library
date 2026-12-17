@@ -151,7 +151,7 @@ namespace UELib.Core
                 {
                     if (uStruct != null && ((UPackageIndex)uStruct).IsExport)
                     {
-                        return uStruct.EnumerateSuper().Any(super => super.StructFlags.HasFlag(StructFlag.Immutable));
+                        return uStruct.EnumerateSuper(uStruct).Any(super => super.StructFlags.HasFlag(StructFlag.Immutable));
                     }
 
                     // Fallback to a hardcoded list of immutable structs if the struct was not found.

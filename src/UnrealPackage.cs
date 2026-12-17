@@ -2803,6 +2803,13 @@ namespace UELib
 
         public NativesTablePackage NTLPackage;
 
+        /// <summary>
+        /// Classes and structs by object path (e.g. "Core.Object.Color"), used to resolve those that this package imports.
+        /// Set it on the packages of those structs too, to resolve their supers. Unreal names are case-insensitive, so use e.g. <see cref="StringComparer.OrdinalIgnoreCase"/>.
+        /// The structs, their fields, and the inner properties of arrays must be loaded, and their packages must not be disposed.
+        /// </summary>
+        public Dictionary<string, UStruct>? ExternalStructs;
+
         [Obsolete("See UPackageStream.Decoder", true)]
         public IBufferDecoder Decoder;
 
