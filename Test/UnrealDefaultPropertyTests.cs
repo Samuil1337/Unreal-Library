@@ -67,7 +67,7 @@ public class UnrealDefaultPropertyTests
                 PropertyFlags = new UnrealFlags<PropertyFlag>(package.Branch.EnumFlagsMap[typeof(PropertyFlag)], flags)
             };
 
-            UnrealConfig.ExternalStructs = new Dictionary<string, UStruct> { ["Core.Object.Color"] = immutableStruct };
+            package.ExternalStructs = new Dictionary<string, UStruct>(StringComparer.OrdinalIgnoreCase) { ["Core.Object.Color"] = immutableStruct };
             var defaults = AssertDefaultPropertiesClass(package);
             AssertPropertyTagFormat(defaults, "Color", "(Byte=20,G=40,R=80,A=160)");
 
@@ -77,7 +77,6 @@ public class UnrealDefaultPropertyTests
         }
         finally
         {
-            UnrealConfig.ExternalStructs = null;
             File.Delete(tempPath);
         }
     }

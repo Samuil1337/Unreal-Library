@@ -32,12 +32,6 @@ namespace UELib
         public static CookedPlatform Platform;
         public static Dictionary<string, Tuple<string, PropertyType>> VariableTypes;
 
-        /// <summary>
-        /// Classes and structs by object path (e.g. "Core.Object.Color"), used to resolve those that are imported from another package.
-        /// The structs, their fields, and the inner properties of arrays must be loaded, and their packages must not be disposed.
-        /// </summary>
-        public static Dictionary<string, Core.UStruct>? ExternalStructs;
-
         #endregion
 
         public static string PrintBeginBracket()
