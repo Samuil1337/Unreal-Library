@@ -96,16 +96,11 @@ namespace UELib.Core
                 }
 
                 // The compiler doesn't accept any operator in the operand of a prefix operator, not even another prefix operator.
-                private static bool UnaryOperandNeedsParentheses(Token t)
-                {
-                    return t is NativeFunctionToken || IsOperation(t);
-                }
-
                 private static string DecompileUnaryOperand(Token t)
                 {
-                    return UnaryOperandNeedsParentheses(t)
+                    return IsOperation(t)
                         ? $"({t.Decompile()})"
-                        : PrecedenceToken(t, 0);
+                        : t.Decompile();
                 }
 
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -50,7 +50,8 @@ public class UnrealFunctionTests
         Add = 146,
         Subtract = 147,
         Equal = 154,
-        Increment = 165;
+        Increment = 165,
+        Abs = 186;
 
     [TestMethod]
     // The right operand of && and || is wrapped in a skip token.
@@ -67,6 +68,8 @@ public class UnrealFunctionTests
     [DataRow("-(~1)", new byte[] { Negate, Complement, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("-(1++)", new byte[] { Negate, Increment, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("1 - ~1", new byte[] { Subtract, One, Complement, One, EndFunctionParms, EndFunctionParms })]
+    // A call is no operation.
+    [DataRow("-Abs(1)", new byte[] { Negate, Abs, One, EndFunctionParms, EndFunctionParms })]
     public void TestParentheses(string expected, byte[] expression)
     {
         Assert.AreEqual($"return {expected};", Decompile(_ => expression, 0));
@@ -154,7 +157,8 @@ public class UnrealFunctionTests
             new() { ByteToken = Equal, Name = "==", Type = FunctionType.Operator, OperPrecedence = 24 },
             new() { ByteToken = Divide, Name = "/", Type = FunctionType.Operator, OperPrecedence = 16 },
             new() { ByteToken = Add, Name = "+", Type = FunctionType.Operator, OperPrecedence = 20 },
-            new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 }
+            new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 },
+            new() { ByteToken = Abs, Name = "Abs", Type = FunctionType.Function }
         ];
 
         return new NativesTablePackage
