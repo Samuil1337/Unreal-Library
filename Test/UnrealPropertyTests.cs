@@ -29,4 +29,20 @@ public class UnrealPropertyTests
 
         StringAssert.EndsWith(property.Decompile(), expected);
     }
+
+    /// <summary>
+    ///     The values of an enum from another package are unknown.
+    /// </summary>
+    [TestMethod]
+    public void TestArraySizedByImportedEnum()
+    {
+        var property = new UIntProperty
+        {
+            Name = new UName("Property"),
+            ArrayDim = 2,
+            ArrayEnum = new UEnum { Name = new UName("EColor") }
+        };
+
+        StringAssert.EndsWith(property.Decompile(), "Property[EColor]");
+    }
 }
