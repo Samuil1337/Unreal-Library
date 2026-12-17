@@ -632,6 +632,7 @@ namespace UELib.Core
 
             private bool _CanAddSemicolon;
             private bool _MustCommentStatement;
+            private bool _IsLastStatementBreak;
 
             private byte _PostIncrementTabs;
             private byte _PostDecrementTabs;
@@ -820,6 +821,9 @@ namespace UELib.Core
                                 UDecompilingState.AddTabs(_PreIncrementTabs);
                                 _PreIncrementTabs = 0;
                             }
+
+                            if (tokenOutput != string.Empty)
+                                _IsLastStatementBreak = tokenOutput == "break";
 
                             if (_MustCommentStatement && UnrealConfig.SuppressComments)
                                 continue;
@@ -1069,7 +1073,8 @@ namespace UELib.Core
                             nestEnd.Type != NestManager.Nest.NestType.Default)
                         {
                             // Automatically close default when one of its outer nest closes
-                            output += $"\r\n{UDecompilingState.Tabs}break;";
+                            if (!_IsLastStatementBreak)
+                                output += $"\r\n{UDecompilingState.Tabs}break;";
                             UDecompilingState.RemoveTab();
                             _NestChain.RemoveAt(_NestChain.Count - 1);
 

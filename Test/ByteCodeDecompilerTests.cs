@@ -88,7 +88,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "if(true) { switch(0) { case 0: break; default: return 1; break; break; } 0 = 1; } return 0;",
+            "if(true) { switch(0) { case 0: break; default: return 1; break; } 0 = 1; } return 0;",
             script);
     }
 
@@ -563,12 +563,9 @@ public class ByteCodeDecompilerTests
         script.Label("end");
         script.Emit(Return, Zero);
 
-        script.Emit(EndOfScript);
-        // UELib prints the break of a default twice.
-        string output = Regex.Replace(Regex.Replace(Decompile(script), "//.*", string.Empty), @"\s+", " ").Trim();
-        Assert.AreEqual(
+        AssertDecompile(
             "while(true) { switch(0) { case 0: continue; default: 0 = 1; break; } 1 = 0; } return 0;",
-            output.Replace("break; break;", "break;"));
+            script);
     }
 
     /// <summary>
