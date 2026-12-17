@@ -239,7 +239,7 @@ namespace UELib.Core
 
                         if (Decompiler.IsWithinNest(NestManager.Nest.NestType.Loop)?.Creator is JumpToken destJump)
                         {
-                            if (CodeOffset + 10 == destJump.CodeOffset)
+                            if (conditionalLoop == null && CodeOffset + 10 == destJump.CodeOffset)
                             {
                                 SetStatementComment("Explicit Continue");
                                 goto gotoJump;
@@ -279,7 +279,7 @@ namespace UELib.Core
 
                         // This can be inaccurate if the source goto jumps from within a case to in the middle of a default
                         // If that's the case the nest decompilation process should spew comments about it
-                        if (JumpsOutOfSwitch())
+                        if (JumpsOutOfSwitch() && Decompiler.IsSwitchInInnerLoop())
                         {
                             NoJumpLabel();
                             SetEndComment();

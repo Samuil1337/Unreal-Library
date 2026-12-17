@@ -23,6 +23,7 @@ public class ByteCodeDecompilerTests
         Jump = 0x06,
         JumpIfNot = 0x07,
         Case = 0x0A,
+        LabelTable = 0x0C,
         Nothing = 0x0B,
         Let = 0x0F,
         Zero = 0x25,
@@ -466,6 +467,142 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; default: break; } } 0 = 0; return 0;", script);
+    }
+
+    /// <summary>
+    ///     A goto to a condition, written by the developer, is no loop.
+    /// </summary>
+    [TestMethod]
+    public void TestGotoToCondition()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompile("J0x00: if(true) { if(true) { 0 = 1; goto J0x00; } } return 0;", script);
+    }
+
+    [TestMethod]
+    public void TestBreakOfInnerLoopAtEndOfFor()
+    {
+        int local = GetObjectIndex("localInt");
+
+        var script = new ScriptWriter();
+        script.Emit(Let, LocalVariable, local, Zero);
+        script.Label("outer");
+        script.Emit(JumpIfNot, "outerEnd", True);
+        script.Label("inner");
+        script.Emit(JumpIfNot, "innerEnd", True);
+        script.Emit(JumpIfNot, "endIf", True);
+        script.Emit(Jump, "innerEnd");
+        script.Label("endIf");
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "inner");
+        script.Label("innerEnd");
+        script.Emit(Let, LocalVariable, local, One);
+        script.Emit(Jump, "outer");
+        script.Label("outerEnd");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "for(localInt = 0; true; localInt = 1) { while(true) { if(true) { break; } 0 = 1; } } return 0;",
+            script);
+    }
+
+    /// <summary>
+    ///     A 'for' has no place for the label of a state on its condition.
+    /// </summary>
+    [TestMethod]
+    public void TestStateLabelOnCondition()
+    {
+        int local = GetObjectIndex("localInt");
+
+        var script = new ScriptWriter();
+        script.Emit(Let, LocalVariable, local, Zero);
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Let, LocalVariable, local, One);
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+        script.Emit(LabelTable);
+        EmitName(script, "localInt");
+        script.Emit("loop", (byte)0, (byte)0);
+        EmitName(script, "None");
+        script.Emit((byte)0xFF, (byte)0xFF, (byte)0xFF, (byte)0xFF);
+
+        AssertDecompile("localInt = 0; localInt: while(true) { 0 = 1; localInt = 1; } return 0;", script);
+    }
+
+    /// <summary>
+    ///     A continue in a switch whose only break is in the default case.
+    /// </summary>
+    [TestMethod]
+    public void TestContinueBeforeDefaultWithBreak()
+    {
+        var script = new ScriptWriter();
+        script.Label("loop");
+        script.Emit(JumpIfNot, "end", True);
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Emit(Jump, "continue");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "endSwitch");
+        script.Label("endSwitch");
+        script.Emit(Let, One, Zero);
+        script.Label("continue");
+        script.Emit(Jump, "loop");
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        script.Emit(EndOfScript);
+        // UELib prints the break of a default twice.
+        string output = Regex.Replace(Regex.Replace(Decompile(script), "//.*", string.Empty), @"\s+", " ").Trim();
+        Assert.AreEqual(
+            "while(true) { switch(0) { case 0: continue; default: 0 = 1; break; } 1 = 0; } return 0;",
+            output.Replace("break; break;", "break;"));
+    }
+
+    /// <summary>
+    ///     A break within the loop would only leave the loop, not the switch around it.
+    /// </summary>
+    [TestMethod]
+    public void TestGotoOutOfSwitchFromLoop()
+    {
+        var script = new ScriptWriter();
+        script.Emit(Switch, 0, (byte)0, Zero);
+        script.Emit(Case, "default", Zero);
+        script.Label("loop");
+        script.Emit(JumpIfNot, "loopEnd", True);
+        script.Emit(Jump, "endSwitch");
+        script.Emit(Jump, "loop");
+        script.Label("loopEnd");
+        script.Emit(Jump, "endSwitch");
+        script.Label("default");
+        script.Emit(Case, (byte)0xFF, (byte)0xFF);
+        script.Emit(Let, Zero, One);
+        script.Label("endSwitch");
+        script.Emit(Return, Zero);
+
+        AssertDecompile(
+            "switch(0) { case 0: while(true) { goto J0x22; } break; default: 0 = 1; break; } J0x22: return 0;",
+            script);
+    }
+
+    private static void EmitName(ScriptWriter script, string name)
+    {
+        using var package = PackageTestsUDK.GetScriptPackageLinker();
+        int index = package.Names.FindIndex(n => n.Name == name);
+        Assert.AreNotEqual(-1, index, name);
+        foreach (byte b in BitConverter.GetBytes((long)index)) script.Emit(b);
     }
 
     private static void EmitDebugInfo(ScriptWriter script)

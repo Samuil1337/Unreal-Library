@@ -404,6 +404,7 @@ namespace UELib.Core
             {
                 int begin = IsWithinNest(NestManager.Nest.NestType.Switch).Position;
                 var nestedSwitches = 0;
+                var isInDefault = false;
                 foreach (var token in DeserializedTokens.SkipWhile(token => token.Position <= begin))
                 {
                     if (token is SwitchToken)
@@ -412,12 +413,19 @@ namespace UELib.Core
                     }
                     else if (token is CaseToken { IsDefault: true })
                     {
-                        if (nestedSwitches-- == 0) return false;
+                        if (nestedSwitches > 0) --nestedSwitches;
+                        else if (isInDefault) return false;
+                        else isInDefault = true;
                     }
                     else if (nestedSwitches == 0 && token.GetType() == typeof(JumpToken))
                     {
                         var jump = (JumpToken)token;
-                        if (jump.CodeOffset < offset && jump.JumpsOutOfSwitch()) return true;
+                        // The break that ends the default jumps to the next token, the end of the switch.
+                        if (jump.CodeOffset < offset
+                            && (isInDefault ? jump.CodeOffset == jump.Position + jump.Size : jump.JumpsOutOfSwitch()))
+                        {
+                            return true;
+                        }
                     }
                 }
 
@@ -448,8 +456,17 @@ namespace UELib.Core
 
                 var jumps = statements.OfType<JumpToken>().ToList();
                 var loops = jumps.OfType<JumpIfNotToken>().ToList();
+                _UntilLoops = loops.Where(loop => loop.IsUntil).ToLookup(loop => (int)loop.CodeOffset);
                 foreach (var loop in loops.Where(loop => !loop.IsUntil))
                 {
+                    // A condition in a loop never skips the closing jump, but one around a goto does, e.g. "A: if(a) { if(b) { goto A; } }".
+                    if (loops.Exists(inner => inner.Position > loop.Position
+                                              && inner.Position < loop.CodeOffset
+                                              && inner.CodeOffset == loop.CodeOffset))
+                    {
+                        continue;
+                    }
+
                     loop.LoopEnd = jumps.Find(jump => jump.GetType() == typeof(JumpToken)
                                                       && jump.CodeOffset == loop.Position
                                                       && jump.Position + jump.Size == loop.CodeOffset);
@@ -463,10 +480,16 @@ namespace UELib.Core
                     {
                         // A 'for' has no place for a label on its condition, increment, or end,
                         // so the increment may only be reached with a 'continue'.
+                        int[] positions = [loop.Position, increment.Position, loop.LoopEnd.Position];
                         bool needsLabel = jumps.Exists(jump =>
-                            (jump != loop.LoopEnd && jump.CodeOffset == loop.Position)
-                            || jump.CodeOffset == loop.LoopEnd.Position
-                            || (jump.CodeOffset == increment.Position && !IsInnerLoopOf(loop, jump)));
+                                              (jump != loop.LoopEnd && jump.CodeOffset == loop.Position)
+                                              || jump.CodeOffset == loop.LoopEnd.Position
+                                              || (jump.CodeOffset == increment.Position
+                                                  && !IsInnerLoopOf(loop, jump)
+                                                  && !IsBreakOfInnerLoop(jump)))
+                                          // The labels of a state
+                                          || _Labels.Exists(label => positions.Contains(label.Position)
+                                                                     && label.Name != UDecompilingState.OffsetLabelName((uint)label.Position));
                         if (!needsLabel) loop.LoopIncrement = increment;
                     }
 
@@ -477,6 +500,14 @@ namespace UELib.Core
                     {
                         _Labels.Remove(_Labels.Find(label => label.Position == loop.Position));
                     }
+                }
+
+                bool IsBreakOfInnerLoop(JumpToken jump)
+                {
+                    return loops.Exists(inner => inner.LoopEnd != null
+                                                 && inner.Position < jump.Position
+                                                 && jump.Position < inner.CodeOffset
+                                                 && jump.CodeOffset == inner.CodeOffset);
                 }
 
                 // Whether the jump is in the loop, and not in another loop within that loop.
@@ -496,16 +527,17 @@ namespace UELib.Core
                 }
             }
 
+            private ILookup<int, JumpIfNotToken> _UntilLoops;
+
             /// <summary>
             /// Begins every 'do until' loop whose first statement is the given token.
             /// </summary>
             private string BeginDoLoops(Token token, bool appendNewline)
             {
                 var output = new StringBuilder();
-                var loops = DeserializedTokens
-                    .OfType<JumpIfNotToken>()
-                    .Where(loop => loop.IsUntil && loop.CodeOffset == token.Position)
-                    .OrderByDescending(loop => loop.Position);
+                if (_UntilLoops == null) return string.Empty;
+
+                var loops = _UntilLoops[token.Position].OrderByDescending(loop => loop.Position);
                 foreach (var loop in loops)
                 {
                     if (appendNewline || output.Length > 0) output.Append("\r\n");
