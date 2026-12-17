@@ -50,6 +50,43 @@ public class PropertyLayoutTests
         }
     }
 
+    /// <summary>
+    ///     Each layout is checked through the offset of an int that follows it.
+    /// </summary>
+    [TestMethod]
+    public void TestLayoutRules()
+    {
+        // 16-byte aligned in C++
+        var plane = new TestStruct("Plane", null,
+            new UFloatProperty { Name = new UName("X") }, new UFloatProperty { Name = new UName("Y") },
+            new UFloatProperty { Name = new UName("Z") }, new UFloatProperty { Name = new UName("W") });
+        AssertIntAt(32, new UByteProperty { Name = new UName("Byte") }, new UStructProperty { Name = new UName("Plane"), Struct = plane });
+
+        // The 33rd bool begins another 32 bits.
+        var bools = Enumerable.Range(0, 33).Select(i => (UField)new UBoolProperty { Name = new UName($"Bool{i}") });
+        AssertIntAt(8, bools.ToArray());
+
+        AssertIntAt(80,
+            new UInterfaceProperty { Name = new UName("Interface") }, // 0
+            new UDelegateProperty { Name = new UName("Delegate") }, // 8
+            new UMapProperty { Name = new UName("Map") }); // 20
+
+        void AssertIntAt(int offset, params UField[] fields)
+        {
+            var testStruct = new TestStruct("Test", null, [..fields, new UIntProperty { Name = new UName("Int") }]);
+            Assert.AreEqual("Int", (string?)PropertyLayout.FindProperty(testStruct, offset, PropertyType.IntProperty, out _)?.Name);
+        }
+    }
+
+    [TestMethod]
+    public void TestUnresolvedType()
+    {
+        var testStruct = new TestStruct("Test", null,
+            new UIntProperty { Name = new UName("Int") },
+            new UStructProperty { Name = new UName("Unresolved") });
+        Assert.IsNull(PropertyLayout.FindProperty(testStruct, 0, PropertyType.IntProperty, out _));
+    }
+
     private class TestStruct : UScriptStruct
     {
         public TestStruct(string name, UStruct? super, params UField[] fields)
