@@ -1128,8 +1128,8 @@ namespace UELib.Core
                                 var switchScope = _NestChain[_NestChain.Count - 1];
                                 if (switchScope.Type == NestManager.Nest.NestType.Switch)
                                 {
-                                    output += $"\r\n{UDecompilingState.Tabs}}}";
                                     UDecompilingState.RemoveTab();
+                                    output += $"\r\n{UDecompilingState.Tabs}}}";
                                     _NestChain.RemoveAt(_NestChain.Count - 1);
                                 }
                                 else
