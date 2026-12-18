@@ -39,35 +39,35 @@ namespace Eliot.UELib.Test.Builds
                 AssertPropertyTagFormat(defaults, "Int",
                     "1000");
                 AssertPropertyTagFormat(defaults, "Float",
-                    "0.0123457");
+                    "0.012345679");
                 AssertPropertyTagFormat(defaults, "NameProperty",
                     "\"Name\"");
                 //UnrealPackageTests.AssertPropertyTagFormat(defaults, "String",
                 //    "\"String_\\\"\\\\0abf\\\\n\\\\rtv\"");
                 AssertPropertyTagFormat(defaults, "Vector",
-                    "(X=1.0000000,Y=2.0000000,Z=3.0000000)");
+                    "(X=1.0,Y=2.0,Z=3.0)");
                 AssertPropertyTagFormat(defaults, "Vector4",
-                    "(X=1.0000000,Y=2.0000000,Z=3.0000000,W=4.0000000)");
+                    "(X=1.0,Y=2.0,Z=3.0,W=4.0)");
                 AssertPropertyTagFormat(defaults, "Vector2D",
-                    "(X=1.0000000,Y=2.0000000)");
+                    "(X=1.0,Y=2.0)");
                 AssertPropertyTagFormat(defaults, "Rotator",
                     "(Pitch=180,Yaw=90,Roll=45)");
                 AssertPropertyTagFormat(defaults, "Quat",
-                    "(X=1.0000000,Y=2.0000000,Z=3.0000000,W=4.0000000)");
+                    "(X=1.0,Y=2.0,Z=3.0,W=4.0)");
                 AssertPropertyTagFormat(defaults, "Plane",
-                    "(W=0.0000000,X=1.0000000,Y=2.0000000,Z=3.0000000)");
+                    "(W=0.0,X=1.0,Y=2.0,Z=3.0)");
                 AssertPropertyTagFormat(defaults, "Color",
                     "(R=80,G=40,B=20,A=160)");
                 AssertPropertyTagFormat(defaults, "LinearColor",
-                    "(R=0.2000000,G=0.4000000,B=0.6000000,A=0.8000000)");
+                    "(R=0.2,G=0.4,B=0.6,A=0.8)");
                 AssertPropertyTagFormat(defaults, "Box",
-                    "(Min=(X=0.0000000,Y=1.0000000,Z=2.0000000)," +
-                    "Max=(X=0.0000000,Y=2.0000000,Z=1.0000000),IsValid=1)");
+                    "(Min=(X=0.0,Y=1.0,Z=2.0)," +
+                    "Max=(X=0.0,Y=2.0,Z=1.0),IsValid=1)");
                 AssertPropertyTagFormat(defaults, "Matrix",
-                    "(XPlane=(W=0.0000000,X=1.0000000,Y=2.0000000,Z=3.0000000)," +
-                    "YPlane=(W=4.0000000,X=5.0000000,Y=6.0000000,Z=7.0000000)," +
-                    "ZPlane=(W=8.0000000,X=9.0000000,Y=10.0000000,Z=11.0000000)," +
-                    "WPlane=(W=12.0000000,X=13.0000000,Y=14.0000000,Z=15.0000000))");
+                    "(XPlane=(W=0.0,X=1.0,Y=2.0,Z=3.0)," +
+                    "YPlane=(W=4.0,X=5.0,Y=6.0,Z=7.0)," +
+                    "ZPlane=(W=8.0,X=9.0,Y=10.0,Z=11.0)," +
+                    "WPlane=(W=12.0,X=13.0,Y=14.0,Z=15.0))");
             }
 
             void AssertFunctionDelegateTokens(UnrealPackage linker)
