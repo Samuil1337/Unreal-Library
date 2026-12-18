@@ -45,7 +45,7 @@ namespace UELib.Core
                 internal static bool IsOperation(Token t)
                 {
                     return t is NativeFunctionToken { NativeItem.Type: not FunctionType.Function }
-                        || t is FinalFunctionToken { Function: var function } && function.IsOperator()
+                        || t is FinalFunctionToken { Declaration: var function } && function.IsOperator()
                         || t is ComparisonToken
                         || t is DelegateComparisonToken;
                 }
@@ -63,10 +63,10 @@ namespace UELib.Core
                         case NativeFunctionToken token when token.NativeItem.Type == FunctionType.Operator:
                             return (token.NativeItem.Name, token.NativeItem.OperPrecedence);
 
-                        case FinalFunctionToken token when token.Function.IsOperator()
-                                                            && !token.Function.IsPre()
-                                                            && !token.Function.IsPost():
-                            return (token.Function.FriendlyName, token.Function.OperPrecedence);
+                        case FinalFunctionToken { Declaration: var function } when function.IsOperator()
+                                                                                    && !function.IsPre()
+                                                                                    && !function.IsPost():
+                            return (function.FriendlyName, function.OperPrecedence);
 
                         // The compiler parses these with the precedence of the == and != operators in Object.uc
                         case StructCmpEqToken _:
@@ -212,6 +212,7 @@ namespace UELib.Core
                     }
 
                     var output = new StringBuilder();
+                    var hasPassedValue = false;
                     for (var i = 0; i < tokens.Count; ++i)
                     {
                         var t = tokens[i].Item1; // Token
@@ -234,10 +235,13 @@ namespace UELib.Core
                                 {
                                     if (i != tokens.Count - 1 && i > 0) // Skipped optional parameters
                                     {
-                                        output.Append(v == string.Empty ? "," : ", ");
+                                        // Each skipped parameter has already been followed by its own comma.
+                                        string separator = hasPassedValue ? "," : string.Empty;
+                                        output.Append(v == string.Empty ? separator : $"{separator} ");
                                     }
 
                                     output.Append(v);
+                                    hasPassedValue = true;
                                     break;
                                 }
                         }
@@ -257,6 +261,11 @@ namespace UELib.Core
                 /// </summary>
                 internal bool HasContext;
 
+                /// <summary>
+                /// The loaded declaration of the function, because an import has no flags to tell whether it is an operator.
+                /// </summary>
+                internal UFunction Declaration => Resolve(Function) ?? Function;
+
                 public override void Deserialize(IUnrealStream stream)
                 {
                     Function = stream.ReadObject<UFunction>();
@@ -268,18 +277,19 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     var output = string.Empty;
+                    var declaration = Declaration;
                     // Support for non native operators.
-                    if (Function.IsPost())
+                    if (declaration.IsPost())
                     {
-                        output = DecompilePostOperator(Function.FriendlyName);
+                        output = DecompilePostOperator(declaration.FriendlyName);
                     }
-                    else if (Function.IsPre())
+                    else if (declaration.IsPre())
                     {
-                        output = DecompilePreOperator(Function.FriendlyName);
+                        output = DecompilePreOperator(declaration.FriendlyName);
                     }
-                    else if (Function.IsOperator())
+                    else if (declaration.IsOperator())
                     {
-                        output = DecompileOperator(Function.FriendlyName, Function.OperPrecedence);
+                        output = DecompileOperator(declaration.FriendlyName, declaration.OperPrecedence);
                     }
                     else
                     {
