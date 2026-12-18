@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Eliot.UELib.Test.Builds;
 using UELib;
 using UELib.Core;
+using UELib.Flags;
 
 namespace Eliot.UELib.Test;
 
@@ -32,6 +34,8 @@ public class UnrealFunctionTests
     private const byte
         InstanceVariable = 0x01,
         Return = 0x04,
+        Nothing = 0x0B,
+        EndParmValue = 0x15,
         EndFunctionParms = 0x16,
         Skip = 0x18,
         IntConst = 0x1D,
@@ -42,6 +46,8 @@ public class UnrealFunctionTests
         False = 0x28,
         StructCmpEq = 0x32,
         StructMember = 0x35,
+        Conditional = 0x45,
+        DefaultParmValue = 0x49,
         EndOfScript = 0x53,
         PrimitiveCast = 0x38,
         ByteToInt = 0x3A,
@@ -115,6 +121,31 @@ public class UnrealFunctionTests
             Decompile(f => [Equal, ..IntOf(Enum(f)), One, EndFunctionParms], padding));
         Assert.AreEqual("return 2 == 9;",
             Decompile(_ => [Equal, ..IntOf(ByteConst, 2), ..IntOf(ByteConst, 9), EndFunctionParms], 0));
+
+        // The size of each branch precedes it.
+        byte[] conditional = [Conditional, True, 2, 0, ByteConst, 1, 2, 0, ByteConst, 2];
+        Assert.AreEqual("return Enum == ((true) ? EEnum2 : EEnum3);",
+            Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(conditional), EndFunctionParms], padding));
+    }
+
+    [TestMethod]
+    public void TestEnumConstantOfOptionalParameter()
+    {
+        string header = DecompileScript(
+            _ => [DefaultParmValue, 3, 0, ByteConst, 1, EndParmValue, Return, Nothing, EndOfScript], 0,
+            function =>
+            {
+                var flagsMap = function.Package.Branch.EnumFlagsMap[typeof(PropertyFlag)];
+                var parm = function.Package.FindObject<UByteProperty>("Enum");
+                parm.Load();
+                parm.NextField = null;
+                parm.PropertyFlags =
+                    new UnrealFlags<PropertyFlag>(flagsMap, PropertyFlag.Parm, PropertyFlag.OptionalParm);
+                typeof(UStruct).GetProperty("Children", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(function, parm);
+                return function.FormatHeader();
+            });
+        StringAssert.Contains(header, " Enum = EEnum2)");
     }
 
     [TestMethod]
@@ -175,7 +206,12 @@ public class UnrealFunctionTests
     /// <summary>
     ///     Decompiles a return of the expression in place of the script of a function in a copy of the UDK test package.
     /// </summary>
-    private static string Decompile(Func<UFunction, byte[]> getExpression, int memoryPadding)
+    private static string Decompile(Func<UFunction, byte[]> getExpression, int memoryPadding) =>
+        DecompileScript(function => [Return, ..getExpression(function), EndOfScript], memoryPadding,
+            function => function.ByteCodeManager.Decompile().Trim());
+
+    private static string DecompileScript(
+        Func<UFunction, byte[]> getScript, int memoryPadding, Func<UFunction, string> decompile)
     {
         byte[] data, script;
         long scriptPosition;
@@ -184,7 +220,7 @@ public class UnrealFunctionTests
             sourcePackage.InitializePackage();
             var source = sourcePackage.FindObject<UFunction>("AllCasts");
             source.Load();
-            script = [Return, ..getExpression(source), EndOfScript];
+            script = getScript(source);
             scriptPosition = source.ExportTable.SerialOffset + source.ScriptOffset;
             data = File.ReadAllBytes(sourcePackage.FullPackageName);
         }
@@ -203,7 +239,7 @@ public class UnrealFunctionTests
             var function = package.FindObject<UFunction>("AllCasts");
             function.Load();
 
-            return function.ByteCodeManager.Decompile().Trim();
+            return decompile(function);
         }
         finally
         {

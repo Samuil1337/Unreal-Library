@@ -308,6 +308,7 @@ namespace UELib.Core
                     var defaultToken = ByteCodeManager.NextToken;
                     if (defaultToken is UByteCodeDecompiler.DefaultParameterToken)
                     {
+                        ByteCodeManager.NameConstant(ByteCodeManager.PeekToken, UByteCodeDecompiler.GetEnum(parm));
                         string defaultExpr = defaultToken.Decompile();
                         parmCode += $" = {defaultExpr}";
                     }

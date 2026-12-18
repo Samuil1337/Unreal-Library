@@ -10,7 +10,7 @@ namespace UELib.Core
         public partial class UByteCodeDecompiler
         {
             /// <summary>
-            /// Prints the byte constant of an expression, if it is one, as a name of the enum.
+            /// Prints the byte constant of an expression, or those of a conditional, as a name of the enum.
             /// The compiler stores enum constants as plain bytes, e.g. Physics == 1 for Physics == PHYS_Walking.
             /// </summary>
             internal void NameConstant(Token? token, UEnum? enumType)
@@ -23,6 +23,24 @@ namespace UELib.Core
 
                 if (token is ByteConstToken constant)
                     constant.EnumType = enumType;
+
+                if (token is ConditionalToken conditional)
+                {
+                    var (whenTrue, whenFalse) = GetBranches(conditional);
+                    NameConstant(whenTrue, enumType);
+                    NameConstant(whenFalse, enumType);
+                }
+            }
+
+            private (Token? WhenTrue, Token? WhenFalse) GetBranches(ConditionalToken conditional)
+            {
+                // Each branch follows the size of the code to skip.
+                var condition = OperandOf(conditional);
+                var whenTrue = condition == null ? null : TokenAfterSize(condition);
+                return (whenTrue, whenTrue == null ? null : TokenAfterSize(whenTrue));
+
+                Token? TokenAfterSize(Token token) =>
+                    TokenAt((ushort)(token.Position + token.Size + sizeof(ushort)));
             }
 
             /// <summary>
@@ -99,10 +117,16 @@ namespace UELib.Core
                 if (token is PrimitiveCastToken { CastOpCode: CastToken.ByteToInt })
                     return GetEnum(OperandOf(token));
 
+                if (token is ConditionalToken conditional)
+                {
+                    var (whenTrue, whenFalse) = GetBranches(conditional);
+                    return GetEnum(whenTrue) ?? GetEnum(whenFalse);
+                }
+
                 return GetEnum(GetProperty(token));
             }
 
-            private static UEnum? GetEnum(UProperty? property)
+            internal static UEnum? GetEnum(UProperty? property)
             {
                 var enumType = Resolve((property as UByteProperty)?.Enum);
                 return enumType?.Names != null ? enumType : null;
@@ -152,10 +176,10 @@ namespace UELib.Core
                         return Resolve(native.NativeItem?.Function);
 
                     case VirtualFunctionToken virtualCall:
-                        return FindFunction(GetCalleeClass(call), virtualCall.FunctionName);
+                        return FindFunction(GetCallee(call), virtualCall.FunctionName);
 
                     case GlobalFunctionToken globalCall:
-                        return FindFunction(GetCalleeClass(call), globalCall.FunctionName);
+                        return FindFunction(GetCallee(call), globalCall.FunctionName);
 
                     default:
                         return null;
@@ -163,41 +187,81 @@ namespace UELib.Core
             }
 
             /// <summary>
-            /// The class of the object that a call is made on: the context's, or the class of the decompiled function.
+            /// The class of the object that a call is made on: the context's, or the state or class of the decompiled code.
             /// </summary>
-            private UClass? GetCalleeClass(Token call)
+            private UState? GetCallee(Token call)
             {
                 // A member ends where its context does.
                 var context = DeserializedTokens
                     .OfType<ContextToken>()
                     .LastOrDefault(token => token.Position < call.Position
                                             && token.Position + token.Size == call.Position + call.Size);
-                if (context == null)
+                var expression = context == null ? null : OperandOf(context);
+                if (expression is InterfaceContextToken)
+                    expression = OperandOf(expression);
+
+                if (context == null || expression is SelfToken)
                 {
                     UObject? outer = _Container;
-                    while (outer != null && !(outer is UClass))
+                    while (outer != null && !(outer is UState))
                         outer = outer.Outer;
 
-                    return (UClass?)outer;
+                    return (UState?)outer;
                 }
 
-                var expression = OperandOf(context);
                 var contextClass = expression switch
                 {
                     ObjectConstToken { ObjectRef: UClass staticClass } when context is ClassContextToken => staticClass,
-                    _ => (GetProperty(expression) as UObjectProperty)?.Object as UClass
+                    DynamicCastToken cast => cast.CastClass,
+                    _ => GetProperty(expression) switch
+                    {
+                        UInterfaceProperty property => property.InterfaceClass,
+                        UClassProperty property when context is ClassContextToken => property.MetaClass,
+                        UObjectProperty property => property.Object as UClass,
+                        _ => null
+                    }
                 };
                 return Resolve(contextClass);
             }
 
-            private static UFunction? FindFunction(UClass? uClass, UName name)
+            private UFunction? FindFunction(UState? callee, UName name)
             {
-                var function = uClass?
-                    .EnumerateResolvedSupers()
-                    .SelectMany(EnumerateLoadedFields)
-                    .OfType<UFunction>()
-                    .FirstOrDefault(field => IsNamed(field, name));
-                return Resolve(function);
+                if (callee == null)
+                    return null;
+
+                var function = FindIn(callee);
+                if (function == null && !(callee is UClass))
+                    return FindFunction(callee.Outer as UState, name);
+
+                return function ?? FindInSubclasses();
+
+                UFunction? FindIn(UStruct uStruct) =>
+                    Resolve(uStruct
+                        .EnumerateResolvedSupers()
+                        .SelectMany(EnumerateLoadedFields)
+                        .OfType<UFunction>()
+                        .FirstOrDefault(field => IsNamed(field, name)));
+
+                // Rocksteady's compiler accepts functions of subclasses, e.g. Pawn.Controller.RegisterGameAction().
+                UFunction? FindInSubclasses()
+                {
+                    var functions = callee.Package?.ExternalStructs?.Values
+                        .OfType<UClass>()
+                        .Where(uClass => uClass.EnumerateResolvedSupers().Contains(callee))
+                        .Select(FindIn)
+                        .OfType<UFunction>()
+                        .Distinct()
+                        .ToList();
+                    return functions?.Select(FormatParameterTypes).Distinct().Count() == 1 ? functions[0] : null;
+                }
+            }
+
+            private static string FormatParameterTypes(UFunction function)
+            {
+                return string.Join(",", EnumerateLoadedFields(function)
+                    .OfType<UProperty>()
+                    .Where(property => property.IsParm())
+                    .Select(property => property.GetFriendlyType()));
             }
 
             internal static bool IsOverridable(UFunction function)
