@@ -108,7 +108,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "if(true) { switch(0) { case 0: return 1; default: 0 = 1; break; } } else { 1 = 0; } return 0;",
+            "if(true) { switch(0) { case 0: return 1; default: 0 = 1; } } else { 1 = 0; } return 0;",
             script);
     }
 
@@ -167,7 +167,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Let, Zero, Zero);
         script.Emit(Return, Zero);
 
-        AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; default: break; } } 0 = 0; return 0;", script);
+        AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; } } 0 = 0; return 0;", script);
     }
 
     private static void EmitDebugInfo(ScriptWriter script)
@@ -199,11 +199,10 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; } 0 = 1; } return 0;",
             script);
     }
 
-    // The decompiler ends every default with a break, regardless of whether it has one already.
     private static void AssertDecompile(string expected, ScriptWriter script)
     {
         script.Emit(EndOfScript);
