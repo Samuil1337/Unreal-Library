@@ -208,7 +208,7 @@ namespace UELib.Core
 
         public bool IsPost()
         {
-            return IsOperator() && OperPrecedence == 0;
+            return IsOperator() && !IsPre() && OperPrecedence == 0;
         }
 
         public bool IsPre()
