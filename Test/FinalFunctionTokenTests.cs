@@ -44,6 +44,22 @@ public class FinalFunctionTokenTests
             Decompile(caller => [Call(caller, OtherName, SuperOf(caller), FunctionFlag.Final)]));
     }
 
+    [TestMethod]
+    public void TestSkippedArguments()
+    {
+        Assert.AreEqual("Other(, true)",
+            Decompile(caller => [CallOther(caller), new EmptyParmToken(), new TrueToken()]));
+        Assert.AreEqual("Other(,, true)",
+            Decompile(caller => [CallOther(caller), new EmptyParmToken(), new EmptyParmToken(), new TrueToken()]));
+        Assert.AreEqual("Other(true,, true)",
+            Decompile(caller => [CallOther(caller), new TrueToken(), new EmptyParmToken(), new TrueToken()]));
+        Assert.AreEqual("Other(true)",
+            Decompile(caller => [CallOther(caller), new TrueToken(), new EmptyParmToken()]));
+    }
+
+    private static FinalFunctionToken CallOther(UFunction caller) =>
+        Call(caller, OtherName, SuperOf(caller), FunctionFlag.Final);
+
     private static UStruct SuperOf(UFunction function) => ((UClass)function.Outer).Super;
 
     private static FinalFunctionToken Call(UFunction caller, UName name, UObject outer, params FunctionFlag[] flags)

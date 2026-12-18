@@ -212,6 +212,7 @@ namespace UELib.Core
                     }
 
                     var output = new StringBuilder();
+                    var hasPassedValue = false;
                     for (var i = 0; i < tokens.Count; ++i)
                     {
                         var t = tokens[i].Item1; // Token
@@ -234,10 +235,13 @@ namespace UELib.Core
                                 {
                                     if (i != tokens.Count - 1 && i > 0) // Skipped optional parameters
                                     {
-                                        output.Append(v == string.Empty ? "," : ", ");
+                                        // Each skipped parameter has already been followed by its own comma.
+                                        string separator = hasPassedValue ? "," : string.Empty;
+                                        output.Append(v == string.Empty ? separator : $"{separator} ");
                                     }
 
                                     output.Append(v);
+                                    hasPassedValue = true;
                                     break;
                                 }
                         }
