@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Eliot.UELib.Test.Builds;
+using UELib;
 using UELib.Core;
 using UELib.Flags;
 using static UELib.Core.UStruct.UByteCodeDecompiler;
@@ -55,6 +57,33 @@ public class FinalFunctionTokenTests
             Decompile(caller => [CallOther(caller), new TrueToken(), new EmptyParmToken(), new TrueToken()]));
         Assert.AreEqual("Other(true)",
             Decompile(caller => [CallOther(caller), new TrueToken(), new EmptyParmToken()]));
+    }
+
+    /// <summary>
+    ///     Only the declaration of an imported function tells that it is an operator.
+    /// </summary>
+    [TestMethod]
+    public void TestImportedOperator()
+    {
+        Assert.AreEqual("self != none", Decompile(caller =>
+        {
+            var call = Call(caller, OtherName, SuperOf(caller), FunctionFlag.Operator);
+            var declaration = call.Function;
+            Set(declaration, nameof(UFunction.FriendlyName), new UName("!="));
+            Set(declaration, nameof(UFunction.OperPrecedence), (byte)26);
+            call.Function = new UFunction { Name = OtherName, Outer = declaration.Outer };
+            Set(call.Function, nameof(UObject.Package), caller.Package);
+            Set(call.Function, nameof(UObject.Table), new UImportTableItem());
+            caller.Package.ExternalStructs = new Dictionary<string, UStruct> { [declaration.GetPath()] = declaration };
+            return [call, new SelfToken(), new InterfaceCastToken(), new NoObjectToken()];
+        }));
+    }
+
+    // The setters aren't public.
+    private static void Set(object target, string property, object value)
+    {
+        var type = target.GetType().GetProperty(property)!.DeclaringType!;
+        type.GetProperty(property)!.SetValue(target, value);
     }
 
     private static FinalFunctionToken CallOther(UFunction caller) =>

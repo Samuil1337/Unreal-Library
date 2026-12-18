@@ -320,6 +320,11 @@ namespace UELib.Core
             [ExprToken(ExprToken.InterfaceCast)]
             public class InterfaceCastToken : DynamicCastToken
             {
+                public override string Decompile()
+                {
+                    // The compiler casts none by itself.
+                    return Decompiler.PeekToken is NoObjectToken ? DecompileNext() : base.Decompile();
+                }
             }
         }
     }
