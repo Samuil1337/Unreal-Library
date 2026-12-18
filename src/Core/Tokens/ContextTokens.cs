@@ -63,13 +63,47 @@ namespace UELib.Core
 
                 public override string Decompile()
                 {
+                    string context = DecompileNext();
+                    var memberToken = NextToken();
+                    string member = memberToken.Decompile();
                     if (Property is UConst uConst)
                     {
-                        Decompiler.PreComment = $"Const:{uConst.Value}";
-                        return $"{DecompileNext()}.{Property.Name}";
+                        Decompiler.PreComment = $"// Const:{uConst.Value}";
+                        return $"{context}.{Property.Name}";
                     }
 
-                    return $"{DecompileNext()}.{DecompileNext()}";
+                    // The compiler replaces a constant with its value, e.g. "Pawn.TRACEFLAG_Blocking"
+                    return IsConstant(memberToken) ? member : $"{context}.{member}";
+                }
+
+                private static bool IsConstant(Token token)
+                {
+                    return token is IntZeroToken
+                        or IntOneToken
+                        or IntConstToken
+                        or IntConstByteToken
+                        or ByteConstToken
+                        or FloatConstToken
+                        or TrueToken
+                        or FalseToken
+                        or StringConstToken
+                        or UnicodeStringConstToken
+                        or NameConstToken
+                        or ObjectConstToken
+                        or VectorConstToken
+                        or RotationConstToken
+                        or RangeConstToken
+                        or NoneToken
+#if DNF
+                        or Branch.UE2.DNF.Tokens.IntConstWordToken
+                        or Branch.UE2.DNF.Tokens.VectorConstZeroToken
+                        or Branch.UE2.DNF.Tokens.VectorConstUnitZToken
+                        or Branch.UE2.DNF.Tokens.RotConstZeroToken
+                        or Branch.UE2.DNF.Tokens.RotConstPitchToken
+                        or Branch.UE2.DNF.Tokens.RotConstYawToken
+                        or Branch.UE2.DNF.Tokens.RotConstRollToken
+#endif
+                        ;
                 }
             }
 
