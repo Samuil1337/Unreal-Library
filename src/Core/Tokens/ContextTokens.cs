@@ -65,6 +65,9 @@ namespace UELib.Core
                 {
                     string context = DecompileNext();
                     var memberToken = NextToken();
+                    if (memberToken is FinalFunctionToken call)
+                        call.HasContext = true;
+
                     string member = memberToken.Decompile();
                     if (Property is UConst uConst)
                     {
