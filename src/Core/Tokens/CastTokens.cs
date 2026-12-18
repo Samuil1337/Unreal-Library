@@ -16,6 +16,11 @@ namespace UELib.Core
             {
                 public CastToken CastOpCode = CastToken.None;
 
+                /// <summary>
+                /// Whether the compiler would add the cast by itself, so that it needn't be printed.
+                /// </summary>
+                internal bool IsImplicit;
+
                 [SuppressMessage("ReSharper", "StringLiteralTypo")]
                 private static readonly Dictionary<CastToken, string> CastTypeNameMap =
                     new Dictionary<CastToken, string>
@@ -93,6 +98,9 @@ namespace UELib.Core
 
                 public override string Decompile()
                 {
+                    if (IsImplicit)
+                        return DecompileNext();
+
                     // Suppress implicit casts
                     switch (CastOpCode)
                     {

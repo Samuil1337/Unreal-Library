@@ -11,7 +11,7 @@ namespace UELib.Core
         {
             /// <summary>
             /// Prints the byte constant of an expression, if it is one, as a name of the enum.
-            /// The compiler stores enum constants as plain bytes, e.g. int(Physics) == int(1) for Physics == PHYS_Walking.
+            /// The compiler stores enum constants as plain bytes, e.g. Physics == 1 for Physics == PHYS_Walking.
             /// </summary>
             internal void NameConstant(Token? token, UEnum? enumType)
             {
@@ -35,6 +35,26 @@ namespace UELib.Core
                 var right = TokenAt((ushort)(left.Position + left.Size));
                 NameConstant(right, GetEnum(left));
                 NameConstant(left, GetEnum(right));
+            }
+
+            /// <summary>
+            /// Hides the casts of the next two expressions if they compare an enum with another byte.
+            /// Bytes have no comparison operators, so the compiler casts both to int by itself.
+            /// </summary>
+            internal void HideCastsOfEnumComparison()
+            {
+                var left = PeekToken;
+                var right = TokenAt((ushort)(left.Position + left.Size));
+                if (left is PrimitiveCastToken { CastOpCode: CastToken.ByteToInt } leftCast
+                    && right is PrimitiveCastToken { CastOpCode: CastToken.ByteToInt } rightCast
+                    && (GetEnum(left) ?? GetEnum(right)) != null
+                    // The cast also serves as the parentheses of an operation.
+                    && !FunctionToken.IsOperation(OperandOf(left)!)
+                    && !FunctionToken.IsOperation(OperandOf(right)!))
+                {
+                    leftCast.IsImplicit = true;
+                    rightCast.IsImplicit = true;
+                }
             }
 
             /// <summary>

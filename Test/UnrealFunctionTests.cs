@@ -99,12 +99,16 @@ public class UnrealFunctionTests
 
         // References take up 8 bytes in memory.
         const int padding = sizeof(int);
-        Assert.AreEqual("return int(Enum) == int(EEnum2);",
+        Assert.AreEqual("return Enum == EEnum2;",
             Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(ByteConst, 1), EndFunctionParms], padding));
-        Assert.AreEqual("return int(EEnum3) != int(Enum);",
+        Assert.AreEqual("return EEnum3 != Enum;",
             Decompile(f => [NotEqual, ..IntOf(ByteConst, 2), ..IntOf(Enum(f)), EndFunctionParms], padding));
-        Assert.AreEqual("return int(Enum) == int(9);",
+        Assert.AreEqual("return Enum == 9;",
             Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(ByteConst, 9), EndFunctionParms], padding));
+        Assert.AreEqual("return int(Enum) == 1;",
+            Decompile(f => [Equal, ..IntOf(Enum(f)), One, EndFunctionParms], padding));
+        Assert.AreEqual("return int(2) == int(9);",
+            Decompile(_ => [Equal, ..IntOf(ByteConst, 2), ..IntOf(ByteConst, 9), EndFunctionParms], 0));
     }
 
     [TestMethod]
