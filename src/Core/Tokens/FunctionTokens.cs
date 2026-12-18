@@ -108,6 +108,9 @@ namespace UELib.Core
 
                 protected string DecompileOperator(string operatorName, byte operPrecedence = byte.MaxValue)
                 {
+                    if (operatorName is "==" or "!=" or "<" or ">" or "<=" or ">=")
+                        Decompiler.NameConstantsOfOperands();
+
                     var output =
                         $"{PrecedenceToken(NextToken(), operPrecedence)} {operatorName} {PrecedenceToken(NextToken(), operPrecedence)}";
                     AssertSkipCurrentToken<EndFunctionParmsToken>();
@@ -145,6 +148,7 @@ namespace UELib.Core
 
                 private string DecompileParms()
                 {
+                    Decompiler.NameConstantsOfArguments(this);
                     var tokens = new List<Tuple<Token, string>>();
                     {
                     next:
