@@ -138,6 +138,37 @@ namespace Eliot.UELib.Test.Builds
         }
 
         [TestMethod]
+        [DoNotParallelize] // UnrealConfig is static.
+        public void TestSuppressComments()
+        {
+            using var linker = GetScriptPackageLinker();
+            linker.InitializePackage();
+
+            var emptyBodies = 0;
+            foreach (var function in linker.Objects.OfType<UFunction>().Where(f => f.ExportTable != null))
+            {
+                string commented = function.Decompile();
+                string suppressed;
+                UnrealConfig.SuppressComments = true;
+                try
+                {
+                    suppressed = function.Decompile();
+                }
+                finally
+                {
+                    UnrealConfig.SuppressComments = false;
+                }
+
+                Assert.IsFalse(suppressed.Contains("//return") || suppressed.Contains("// End:"), suppressed);
+                // A function with an empty body must not turn into a declaration.
+                Assert.AreEqual(commented.EndsWith('}'), suppressed.EndsWith('}'), suppressed);
+                if (suppressed.EndsWith(") { }")) ++emptyBodies;
+            }
+
+            Assert.AreNotEqual(0, emptyBodies);
+        }
+
+        [TestMethod]
         public void TestMusicContent()
         {
             using var linker = GetMusicPackageLinker("Foregone.umx");

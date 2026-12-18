@@ -352,7 +352,10 @@ namespace UELib.Core
             // Empty function!
             if (string.IsNullOrEmpty(locals) && string.IsNullOrEmpty(code))
             {
-                return string.Empty;
+                // With comments suppressed, a body with only the implicit return is empty too, but not a declaration.
+                return ByteCodeManager == null || FunctionFlags.HasFlag(FunctionFlag.Native)
+                    ? string.Empty
+                    : " { }";
             }
 
             return UnrealConfig.PrintBeginBracket() + "\r\n" +
