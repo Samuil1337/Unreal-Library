@@ -21,7 +21,9 @@ namespace UELib.Core
                 {
                     Decompiler._CanAddSemicolon = true;
                     Decompiler.NameConstantsOfOperands();
-                    return $"{DecompileNext()} = {DecompileNext()}";
+                    string variable = DecompileNext();
+                    HideWideningCast(Decompiler.PeekToken);
+                    return $"{variable} = {DecompileNext()}";
                 }
             }
 

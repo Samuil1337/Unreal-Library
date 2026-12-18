@@ -45,6 +45,10 @@ public class UnrealFunctionTests
         EndOfScript = 0x53,
         PrimitiveCast = 0x38,
         ByteToInt = 0x3A,
+        ByteToFloat = 0x3C,
+        IntToFloat = 0x3F,
+        FloatConst = 0x1E,
+        FloatToInt = 0x44,
         Concat = 112,
         At = 168,
         Not = 129,
@@ -105,10 +109,31 @@ public class UnrealFunctionTests
             Decompile(f => [NotEqual, ..IntOf(ByteConst, 2), ..IntOf(Enum(f)), EndFunctionParms], padding));
         Assert.AreEqual("return Enum == 9;",
             Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(ByteConst, 9), EndFunctionParms], padding));
-        Assert.AreEqual("return int(Enum) == 1;",
+        Assert.AreEqual("return Enum == 1;",
             Decompile(f => [Equal, ..IntOf(Enum(f)), One, EndFunctionParms], padding));
-        Assert.AreEqual("return int(2) == int(9);",
+        Assert.AreEqual("return 2 == 9;",
             Decompile(_ => [Equal, ..IntOf(ByteConst, 2), ..IntOf(ByteConst, 9), EndFunctionParms], 0));
+    }
+
+    [TestMethod]
+    // FloatConst 2.0
+    [DataRow("2.0 - 1", new byte[] { Subtract, FloatConst, 0, 0, 0, 0x40, PrimitiveCast, IntToFloat, One, EndFunctionParms })]
+    [DataRow("1 - 2.0", new byte[] { Subtract, PrimitiveCast, IntToFloat, One, FloatConst, 0, 0, 0, 0x40, EndFunctionParms })]
+    [DataRow("2.0 / 9", new byte[] { Divide, FloatConst, 0, 0, 0, 0x40, PrimitiveCast, ByteToFloat, ByteConst, 9, EndFunctionParms })]
+    [DataRow("3 + 1", new byte[] { Add, PrimitiveCast, ByteToInt, ByteConst, 3, One, EndFunctionParms })]
+    // The hidden cast no longer separates the operators.
+    [DataRow("2.0 / (1 + 0)", new byte[] { Divide, FloatConst, 0, 0, 0, 0x40, PrimitiveCast, IntToFloat, Add, One, Zero, EndFunctionParms, EndFunctionParms })]
+    [DataRow("2.0 - (1 - 0)", new byte[] { Subtract, FloatConst, 0, 0, 0, 0x40, PrimitiveCast, IntToFloat, Subtract, One, Zero, EndFunctionParms, EndFunctionParms })]
+    // Would be a division of integers.
+    [DataRow("float(1) / float(0)", new byte[] { Divide, PrimitiveCast, IntToFloat, One, PrimitiveCast, IntToFloat, Zero, EndFunctionParms })]
+    [DataRow("Abs(1)", new byte[] { Abs, PrimitiveCast, IntToFloat, One, EndFunctionParms })]
+    [DataRow("1", new byte[] { PrimitiveCast, IntToFloat, One })]
+    [DataRow("-float(1)", new byte[] { Negate, PrimitiveCast, IntToFloat, One, EndFunctionParms })]
+    // Loses precision.
+    [DataRow("int(2.0)", new byte[] { PrimitiveCast, FloatToInt, FloatConst, 0, 0, 0, 0x40 })]
+    public void TestImplicitCasts(string expected, byte[] expression)
+    {
+        Assert.AreEqual($"return {expected};", Decompile(_ => expression, 0));
     }
 
     [TestMethod]

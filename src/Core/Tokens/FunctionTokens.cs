@@ -53,7 +53,7 @@ namespace UELib.Core
                 private static (string? Name, byte Precedence) GetInfixOperator(Token t)
                 {
                     // The right operand of && and || is wrapped so that it can be skipped.
-                    if (t is SkipToken)
+                    if (t is SkipToken or PrimitiveCastToken { IsImplicit: true })
                     {
                         t = t.Decompiler.PeekToken;
                     }
@@ -153,10 +153,9 @@ namespace UELib.Core
                 protected string DecompileOperator(string operatorName, byte operPrecedence = byte.MaxValue)
                 {
                     if (operatorName is "==" or "!=" or "<" or ">" or "<=" or ">=")
-                    {
                         Decompiler.NameConstantsOfOperands();
-                        Decompiler.HideCastsOfEnumComparison();
-                    }
+
+                    Decompiler.HideCastsOfOperands(operatorName);
 
                     string left = DecompileOperand(NextToken(), operatorName, operPrecedence, false);
                     string right = DecompileOperand(NextToken(), operatorName, operPrecedence, true);
@@ -206,6 +205,7 @@ namespace UELib.Core
                     {
                     next:
                         var t = NextToken();
+                        HideWideningCast(t);
                         tokens.Add(Tuple.Create(t, t.Decompile()));
                         if (!(t is EndFunctionParmsToken))
                             goto next;

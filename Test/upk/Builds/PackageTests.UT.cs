@@ -101,9 +101,9 @@ namespace Eliot.UELib.Test.Builds
                 AssertPropertyTagFormat(defaults, "Color",
                     "(R=80,G=40,B=20,A=160)");
                 AssertPropertyTagFormat(defaults, "Struct",
-                    "(Byte=1,Int=1,Float=1.0000000,NameProperty=\"Name\",String=\"String\"," +
+                    "(Byte=1,Int=1,Float=1.0,NameProperty=\"Name\",String=\"String\"," +
                     "Object=Class'TestUC1.DefaultProperties',MetaClass=Class'TestUC1.DefaultProperties'," +
-                    "ByteFixedArray=0,ByteFixedArray(1)=0,Vector=(X=1.0000000,Y=2.0000000,Z=3.0000000)," +
+                    "ByteFixedArray=0,ByteFixedArray(1)=0,Vector=(X=1.0,Y=2.0,Z=3.0)," +
                     "ByteArray=none,Enum=1,Struct2=(Byte=1))");
             }
 
