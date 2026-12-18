@@ -33,8 +33,14 @@ namespace UELib.Core
 
             content += FormatIgnores() +
                        FormatConstants() +
-                       FormatFunctions() +
-                       DecompileScript();
+                       FormatFunctions();
+            string code = DecompileScript();
+            if (code != string.Empty && !content.EndsWith("\r\n"))
+            {
+                content += "\r\n";
+            }
+
+            content += code;
             UDecompilingState.RemoveTabs(1);
             content += UnrealConfig.PrintEndBracket();
             return content;
