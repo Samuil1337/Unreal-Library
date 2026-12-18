@@ -632,7 +632,6 @@ namespace UELib.Core
 
             private bool _CanAddSemicolon;
             private bool _MustCommentStatement;
-            private bool _IsLastStatementBreak;
 
             private byte _PostIncrementTabs;
             private byte _PostDecrementTabs;
@@ -671,6 +670,7 @@ namespace UELib.Core
                     var spewOutput = false;
                     var tokenEndIndex = 0;
                     Token lastStatementToken = null;
+                    int defaultBegin = -1, defaultEnd = -1;
 #if !DEBUG_HIDDENTOKENS
                     if (_Container is UFunction func
                         && func.HasOptionalParamData()
@@ -745,7 +745,7 @@ namespace UELib.Core
                                     string nestsOutput = DecompileNests();
                                     if (nestsOutput != string.Empty)
                                     {
-                                        output.Append(nestsOutput);
+                                        AppendNests(nestsOutput);
                                         spewOutput = true;
                                     }
 
@@ -822,9 +822,6 @@ namespace UELib.Core
                                 _PreIncrementTabs = 0;
                             }
 
-                            if (tokenOutput != string.Empty)
-                                _IsLastStatementBreak = tokenOutput == "break";
-
                             if (_MustCommentStatement && UnrealConfig.SuppressComments)
                                 continue;
 
@@ -856,6 +853,7 @@ namespace UELib.Core
                                 // Previous did spew and this one spews? then a new line is required!
                                 if (tokenOutput != string.Empty)
                                 {
+                                    defaultBegin = output.Length;
                                     // Spew before?
                                     if (spewOutput)
                                         output.Append("\r\n");
@@ -904,6 +902,8 @@ namespace UELib.Core
 #endif
                             }
                             lastStatementToken = newToken;
+                            if (tokenOutput != string.Empty)
+                                defaultEnd = newToken is CaseToken { IsDefault: true } ? output.Length : -1;
                         }
 
                         //Postprocess output==========
@@ -924,7 +924,7 @@ namespace UELib.Core
                             string nestsOutput = DecompileNests();
                             if (nestsOutput != string.Empty)
                             {
-                                output.Append(nestsOutput);
+                                AppendNests(nestsOutput);
                                 spewOutput = true;
                             }
                         }
@@ -940,10 +940,19 @@ namespace UELib.Core
                         }
                     }
 
+                    // The compiler ends every switch without a default with an empty one.
+                    void AppendNests(string nestsOutput)
+                    {
+                        if (nestsOutput != string.Empty && output.Length == defaultEnd)
+                            output.Length = defaultBegin;
+
+                        output.Append(nestsOutput);
+                    }
+
                     try
                     {
                         // Decompile remaining nests
-                        output.Append(DecompileNests(true));
+                        AppendNests(DecompileNests(true));
                     }
                     catch (Exception exception)
                     {
@@ -1110,8 +1119,6 @@ namespace UELib.Core
                             nestEnd.Type != NestManager.Nest.NestType.Default)
                         {
                             // Automatically close default when one of its outer nest closes
-                            if (!_IsLastStatementBreak)
-                                output += $"\r\n{UDecompilingState.Tabs}break;";
                             UDecompilingState.RemoveTab();
                             _NestChain.RemoveAt(_NestChain.Count - 1);
 
