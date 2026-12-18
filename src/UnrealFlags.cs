@@ -993,6 +993,13 @@ namespace UELib.Flags
         /// </summary>
         CrossLevelActive,
 
+        /// <summary>
+        /// The property is marked with the modifier 'AutoExpand'
+        /// 
+        /// Only used by Rocksteady
+        /// </summary>
+        AutoExpand,
+
         Max,
     }
 

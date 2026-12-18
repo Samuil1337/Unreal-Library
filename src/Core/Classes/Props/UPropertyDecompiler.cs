@@ -259,6 +259,12 @@ namespace UELib.Core
                     output += "edittextbox ";
                 }
 
+                if (HasPropertyFlag(PropertyFlag.AutoExpand))
+                {
+                    copyFlags &= ~PropertyFlags.GetFlag(PropertyFlag.AutoExpand);
+                    output += "autoexpand ";
+                }
+
                 if (HasPropertyFlag(PropertyFlag.Interp))
                 {
                     output += "interp ";
