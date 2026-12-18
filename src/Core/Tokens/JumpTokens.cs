@@ -40,6 +40,7 @@ namespace UELib.Core
                         return "return";
                     }
 
+                    Decompiler.NameConstantOfReturn(Decompiler.PeekToken);
                     string returnValue = DecompileNext();
                     return "return" + (returnValue.Length != 0
                         ? " " + returnValue
@@ -634,6 +635,7 @@ namespace UELib.Core
                 {
                     Decompiler._Nester.AddNestBegin(NestManager.Nest.NestType.Switch, Position);
 
+                    Decompiler.NameConstantsOfCases(this, ExpressionField);
                     string expr = DecompileNext();
                     Decompiler._CanAddSemicolon = false; // In case the decompiled token was a function call
                     return $"switch({expr})";

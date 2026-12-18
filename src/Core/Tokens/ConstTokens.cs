@@ -85,6 +85,7 @@ namespace UELib.Core
             public class ByteConstToken : Token
             {
                 public byte Value;
+                public UEnum? EnumType;
 
                 private enum ENetRole
                 {
@@ -121,6 +122,9 @@ namespace UELib.Core
 
                 public override string Decompile()
                 {
+                    if (EnumType != null && Value < EnumType.Names.Count)
+                        return EnumType.Names[Value];
+
                     if (FieldToken.LastField != null)
                         switch (FieldToken.LastField.Outer.Name + FieldToken.LastField.Name)
                         {

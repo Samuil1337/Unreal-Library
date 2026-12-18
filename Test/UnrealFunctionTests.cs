@@ -30,17 +30,23 @@ public class UnrealFunctionTests
     }
 
     private const byte
+        InstanceVariable = 0x01,
         Return = 0x04,
         EndFunctionParms = 0x16,
         Skip = 0x18,
         IntConst = 0x1D,
         Zero = 0x25,
         One = 0x26,
+        ByteConst = 0x24,
         True = 0x27,
         False = 0x28,
         StructCmpEq = 0x32,
         StructMember = 0x35,
         EndOfScript = 0x53,
+        PrimitiveCast = 0x38,
+        ByteToInt = 0x3A,
+        Concat = 112,
+        At = 168,
         Not = 129,
         And = 130,
         Or = 132,
@@ -50,13 +56,15 @@ public class UnrealFunctionTests
         Add = 146,
         Subtract = 147,
         Equal = 154,
+        NotEqual = 155,
         Increment = 165,
-        Abs = 186;
+        Abs = 186,
+        Dot = 219;
 
     [TestMethod]
     // The right operand of && and || is wrapped in a skip token.
     [DataRow("true && (false || true)", new byte[] { And, True, Skip, 0, 0, Or, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
-    [DataRow("true || false && true", new byte[] { Or, True, Skip, 0, 0, And, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
+    [DataRow("true || (false && true)", new byte[] { Or, True, Skip, 0, 0, And, False, Skip, 0, 0, True, EndFunctionParms, EndFunctionParms })]
     // Operators of the same precedence are evaluated from left to right.
     [DataRow("1 - (0 + 1)", new byte[] { Subtract, One, Add, Zero, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("1 - 0 + 1", new byte[] { Add, Subtract, One, Zero, EndFunctionParms, One, EndFunctionParms })]
@@ -68,11 +76,35 @@ public class UnrealFunctionTests
     [DataRow("-(~1)", new byte[] { Negate, Complement, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("-(1++)", new byte[] { Negate, Increment, One, EndFunctionParms, EndFunctionParms })]
     [DataRow("1 - ~1", new byte[] { Subtract, One, Complement, One, EndFunctionParms, EndFunctionParms })]
+    // Would be read as a typo.
+    [DataRow("1 - (-1)", new byte[] { Subtract, One, Negate, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 + (-1)", new byte[] { Add, One, IntConst, 0xFF, 0xFF, 0xFF, 0xFF, EndFunctionParms })]
+    // Readers can't be expected to know the precedence of the operators that C lacks.
+    [DataRow("(1 Dot 0) + 1", new byte[] { Add, Dot, One, Zero, EndFunctionParms, One, EndFunctionParms })]
+    [DataRow("1 $ (0 + 1)", new byte[] { Concat, One, Add, Zero, One, EndFunctionParms, EndFunctionParms })]
+    [DataRow("1 $ 0 @ 1", new byte[] { At, Concat, One, Zero, EndFunctionParms, One, EndFunctionParms })]
     // A call is no operation.
     [DataRow("-Abs(1)", new byte[] { Negate, Abs, One, EndFunctionParms, EndFunctionParms })]
     public void TestParentheses(string expected, byte[] expression)
     {
         Assert.AreEqual($"return {expected};", Decompile(_ => expression, 0));
+    }
+
+    [TestMethod]
+    public void TestEnumConstantName()
+    {
+        byte[] IntOf(params byte[] expression) => [PrimitiveCast, ByteToInt, ..expression];
+        byte[] Enum(UFunction function) =>
+            [InstanceVariable, ..BitConverter.GetBytes((int)function.Package.FindObject<UByteProperty>("Enum"))];
+
+        // References take up 8 bytes in memory.
+        const int padding = sizeof(int);
+        Assert.AreEqual("return int(Enum) == int(EEnum2);",
+            Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(ByteConst, 1), EndFunctionParms], padding));
+        Assert.AreEqual("return int(EEnum3) != int(Enum);",
+            Decompile(f => [NotEqual, ..IntOf(ByteConst, 2), ..IntOf(Enum(f)), EndFunctionParms], padding));
+        Assert.AreEqual("return int(Enum) == int(9);",
+            Decompile(f => [Equal, ..IntOf(Enum(f)), ..IntOf(ByteConst, 9), EndFunctionParms], padding));
     }
 
     [TestMethod]
@@ -155,10 +187,14 @@ public class UnrealFunctionTests
             new() { ByteToken = Negate, Name = "-", Type = FunctionType.PreOperator },
             new() { ByteToken = Increment, Name = "++", Type = FunctionType.PostOperator },
             new() { ByteToken = Equal, Name = "==", Type = FunctionType.Operator, OperPrecedence = 24 },
+            new() { ByteToken = NotEqual, Name = "!=", Type = FunctionType.Operator, OperPrecedence = 26 },
             new() { ByteToken = Divide, Name = "/", Type = FunctionType.Operator, OperPrecedence = 16 },
             new() { ByteToken = Add, Name = "+", Type = FunctionType.Operator, OperPrecedence = 20 },
             new() { ByteToken = Subtract, Name = "-", Type = FunctionType.Operator, OperPrecedence = 20 },
-            new() { ByteToken = Abs, Name = "Abs", Type = FunctionType.Function }
+            new() { ByteToken = Abs, Name = "Abs", Type = FunctionType.Function },
+            new() { ByteToken = Dot, Name = "Dot", Type = FunctionType.Operator, OperPrecedence = 16 },
+            new() { ByteToken = Concat, Name = "$", Type = FunctionType.Operator, OperPrecedence = 40 },
+            new() { ByteToken = At, Name = "@", Type = FunctionType.Operator, OperPrecedence = 40 }
         ];
 
         return new NativesTablePackage

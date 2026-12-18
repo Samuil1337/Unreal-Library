@@ -13,6 +13,7 @@ namespace UELib
         public byte OperPrecedence;
         public FunctionType Type;
         public int ByteToken;
+        public UFunction? Function;
 
         public NativeTableItem()
         {
@@ -40,6 +41,7 @@ namespace UELib
             OperPrecedence = function.OperPrecedence;
             ByteToken = function.NativeToken;
             Name = function.FriendlyName;
+            Function = function;
         }
     }
 

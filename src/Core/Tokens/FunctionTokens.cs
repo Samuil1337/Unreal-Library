@@ -50,7 +50,7 @@ namespace UELib.Core
                         || t is DelegateComparisonToken;
                 }
 
-                private static byte GetInfixOperPrecedence(Token t)
+                private static (string? Name, byte Precedence) GetInfixOperator(Token t)
                 {
                     // The right operand of && and || is wrapped so that it can be skipped.
                     if (t is SkipToken)
@@ -61,38 +61,60 @@ namespace UELib.Core
                     switch (t)
                     {
                         case NativeFunctionToken token when token.NativeItem.Type == FunctionType.Operator:
-                            return token.NativeItem.OperPrecedence;
+                            return (token.NativeItem.Name, token.NativeItem.OperPrecedence);
 
                         case FinalFunctionToken token when token.Function.IsOperator()
                                                             && !token.Function.IsPre()
                                                             && !token.Function.IsPost():
-                            return token.Function.OperPrecedence;
+                            return (token.Function.FriendlyName, token.Function.OperPrecedence);
 
                         // The compiler parses these with the precedence of the == and != operators in Object.uc
                         case StructCmpEqToken _:
                         case DelegateCmpEqToken _:
                         case DelegateFunctionCmpEqToken _:
-                            return 24;
+                            return ("==", 24);
 
                         case StructCmpNeToken _:
                         case DelegateCmpNeToken _:
                         case DelegateFunctionCmpNeToken _:
-                            return 26;
+                            return ("!=", 26);
 
                         default:
-                            return 0;
+                            return (null, 0);
                     }
                 }
 
-                private static string PrecedenceToken(Token t, byte parentPrecedence)
+                private static string DecompileOperand(Token t, string parent, byte parentPrecedence, bool isRight)
                 {
-                    byte childPrecedence = GetInfixOperPrecedence(t);
-                    if (childPrecedence == 0)
+                    var (child, childPrecedence) = GetInfixOperator(t);
+                    if (child == null)
                         return t.Decompile();
 
-                    return childPrecedence > parentPrecedence
+                    // Operators of the same precedence are evaluated from left to right.
+                    bool isNeeded = isRight
+                        ? childPrecedence >= parentPrecedence
+                        : childPrecedence > parentPrecedence;
+                    return isNeeded || IsClearerInParentheses(child, parent)
                         ? $"({t.Decompile()})"
                         : t.Decompile();
+                }
+
+                /// <summary>
+                /// Whether readers who know the operator precedence of C would misread a nested operation without parentheses,
+                /// e.g. A Dot B * C, where Dot and * have the same precedence.
+                /// </summary>
+                private static bool IsClearerInParentheses(string child, string parent)
+                {
+                    if (parent == "||" && child == "&&")
+                        return true;
+
+                    if (parent is "+=" or "-=" or "*=" or "/=" or "$=" or "@=")
+                        return false;
+
+                    bool IsConcatenation(string name) => name is "$" or "@";
+                    bool IsUncommon(string name) => IsConcatenation(name) || char.IsLetter(name[0]);
+                    return !(IsConcatenation(child) && IsConcatenation(parent))
+                           && (IsUncommon(child) || IsUncommon(parent));
                 }
 
                 // The compiler doesn't accept any operator in the operand of a prefix operator, not even another prefix operator.
@@ -130,11 +152,19 @@ namespace UELib.Core
 
                 protected string DecompileOperator(string operatorName, byte operPrecedence = byte.MaxValue)
                 {
-                    // Operators of the same precedence are evaluated from left to right.
-                    var output =
-                        $"{PrecedenceToken(NextToken(), operPrecedence)} {operatorName} {PrecedenceToken(NextToken(), (byte)(operPrecedence - 1))}";
+                    if (operatorName is "==" or "!=" or "<" or ">" or "<=" or ">=")
+                        Decompiler.NameConstantsOfOperands();
+
+                    string left = DecompileOperand(NextToken(), operatorName, operPrecedence, false);
+                    string right = DecompileOperand(NextToken(), operatorName, operPrecedence, true);
+                    // a - -b reads like a typo.
+                    if (operatorName is "+" or "-" && right.StartsWith("-", StringComparison.Ordinal))
+                    {
+                        right = $"({right})";
+                    }
+
                     AssertSkipCurrentToken<EndFunctionParmsToken>();
-                    return output;
+                    return $"{left} {operatorName} {right}";
                 }
 
                 protected string DecompilePostOperator(string operatorName)
@@ -168,6 +198,7 @@ namespace UELib.Core
 
                 private string DecompileParms()
                 {
+                    Decompiler.NameConstantsOfArguments(this);
                     var tokens = new List<Tuple<Token, string>>();
                     {
                     next:

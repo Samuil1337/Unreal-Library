@@ -20,6 +20,7 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     Decompiler._CanAddSemicolon = true;
+                    Decompiler.NameConstantsOfOperands();
                     return $"{DecompileNext()} = {DecompileNext()}";
                 }
             }
