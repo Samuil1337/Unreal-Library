@@ -97,7 +97,8 @@ namespace UELib.Core
             ulong copyFlags = PropertyFlags;
             var output = string.Empty;
 
-            if (PropertyFlags == 0)
+            // PropertyFlags would be compared as an int.
+            if (copyFlags == 0)
             {
                 return FormatAccess();
             }
@@ -411,9 +412,9 @@ namespace UELib.Core
                         copyFlags &= ~PropertyFlags.GetFlag(PropertyFlag.ExportObject);
                     }
 
-                    ulong editInline = (ulong)PropertyFlagsLO.EditInline;
-                    ulong editInlineUse = (ulong)PropertyFlagsLO.EditInlineUse;
-                    ulong editInlineNotify = (ulong)PropertyFlagsLO.EditInlineNotify;
+                    ulong editInline = PropertyFlags.GetFlag(PropertyFlag.EditInline);
+                    ulong editInlineUse = PropertyFlags.GetFlag(PropertyFlag.EditInlineUse);
+                    ulong editInlineNotify = PropertyFlags.GetFlag(PropertyFlag.EditInlineNotify);
 
 #if DNF
                     if (Package.Build == UnrealPackage.GameBuild.BuildName.DNF)
@@ -571,8 +572,7 @@ namespace UELib.Core
             }
 
             // Local's may never output any of their implied flags!
-            if (!IsParm() && Super != null
-                          && string.Compare(Super.GetClassName(), "Function", StringComparison.OrdinalIgnoreCase) == 0)
+            if (Outer is UFunction && !HasPropertyFlag(PropertyFlag.Parm))
             {
                 return string.Empty;
             }
