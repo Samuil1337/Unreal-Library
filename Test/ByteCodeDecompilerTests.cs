@@ -29,6 +29,7 @@ public class ByteCodeDecompilerTests
         Zero = 0x25,
         One = 0x26,
         True = 0x27,
+        False = 0x28,
         IteratorPop = 0x30,
         IteratorNext = 0x31,
         DebugInfo = 0x41,
@@ -633,6 +634,65 @@ public class ByteCodeDecompilerTests
         AssertDecompile(
             "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
             script);
+    }
+
+    [TestMethod]
+    public void TestElseIf()
+    {
+        var script = new ScriptWriter();
+        script.Emit(JumpIfNot, "second", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "end");
+        script.Label("second");
+        script.Emit(JumpIfNot, "third", False);
+        script.Emit(Let, One, Zero);
+        script.Emit(Jump, "end");
+        script.Label("third");
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, Zero);
+        script.Emit(Jump, "end");
+        script.Label("else");
+        script.Emit(Let, One, One);
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompileWithoutComments(
+            "if(true) { 0 = 1; } else if(false) { 1 = 0; } else if(true) { 0 = 0; } else { 1 = 1; } return 0;",
+            script);
+    }
+
+    [TestMethod]
+    public void TestElseWithStatementAfterIf()
+    {
+        var script = new ScriptWriter();
+        script.Emit(JumpIfNot, "else", True);
+        script.Emit(Let, Zero, One);
+        script.Emit(Jump, "end");
+        script.Label("else");
+        script.Emit(JumpIfNot, "after", False);
+        script.Emit(Let, One, Zero);
+        script.Label("after");
+        script.Emit(Let, One, One);
+        script.Label("end");
+        script.Emit(Return, Zero);
+
+        AssertDecompileWithoutComments(
+            "if(true) { 0 = 1; } else { if(false) { 1 = 0; } 1 = 1; } return 0;",
+            script);
+    }
+
+    private static void AssertDecompileWithoutComments(string expected, ScriptWriter script)
+    {
+        bool suppressComments = UnrealConfig.SuppressComments;
+        UnrealConfig.SuppressComments = true;
+        try
+        {
+            AssertDecompile(expected, script);
+        }
+        finally
+        {
+            UnrealConfig.SuppressComments = suppressComments;
+        }
     }
 
     // The decompiler ends every default with a break, regardless of whether it has one already.

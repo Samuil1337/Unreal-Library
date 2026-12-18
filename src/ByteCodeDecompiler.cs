@@ -970,7 +970,44 @@ namespace UELib.Core
                     UDecompilingState.Tabs = initTabs;
                 }
 
-                return output.ToString();
+                return CollapseElseIfs(output.ToString());
+            }
+
+            /// <summary>
+            /// Turns every 'else' block with nothing but an 'if', including its own 'else', into an 'else if'.
+            /// The output is the only place where it is certain how the jumps were decompiled.
+            /// </summary>
+            private static string CollapseElseIfs(string code)
+            {
+                var lines = code.Split(["\r\n"], StringSplitOptions.None).ToList();
+                for (var i = 0; i + 2 < lines.Count; ++i)
+                {
+                    string tabs = lines[i].Substring(0, lines[i].Length - lines[i].TrimStart().Length);
+                    string innerTabs = tabs + UnrealConfig.Indention;
+                    if (lines[i] != $"{tabs}else"
+                        || lines[i + 1] != $"{tabs}{{"
+                        || !lines[i + 2].StartsWith($"{innerTabs}if(", StringComparison.Ordinal))
+                        continue;
+
+                    int end = lines.FindIndex(i + 3, line => !IsPartOfIf(line));
+                    if (end == -1 || lines[end] != $"{tabs}}}")
+                        continue;
+
+                    for (int j = i + 2; j < end; ++j)
+                        lines[j] = lines[j].Substring(UnrealConfig.Indention.Length);
+
+                    lines[i] += $" {lines[i + 2].TrimStart()}";
+                    lines.RemoveAt(end);
+                    lines.RemoveRange(i + 1, 2);
+
+                    bool IsPartOfIf(string line) =>
+                        line.StartsWith(innerTabs + UnrealConfig.Indention, StringComparison.Ordinal)
+                        || line == $"{innerTabs}{{"
+                        || line == $"{innerTabs}}}"
+                        || line == $"{innerTabs}else";
+                }
+
+                return string.Join("\r\n", lines);
             }
 
             private readonly List<NestManager.Nest> _NestChain = new List<NestManager.Nest>();
