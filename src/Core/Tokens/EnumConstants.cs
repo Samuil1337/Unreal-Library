@@ -216,6 +216,11 @@ namespace UELib.Core
                 return Resolve(function);
             }
 
+            internal static bool IsOverridable(UFunction function)
+            {
+                return Resolve(function) is { } declaration && !declaration.FunctionFlags.HasFlag(FunctionFlag.Final);
+            }
+
             private Token? OperandOf(Token token)
             {
                 int index = DeserializedTokens.IndexOf(token);

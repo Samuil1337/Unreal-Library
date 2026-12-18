@@ -252,6 +252,11 @@ namespace UELib.Core
             {
                 public UFunction Function;
 
+                /// <summary>
+                /// Whether the function is called on another object, or a class.
+                /// </summary>
+                internal bool HasContext;
+
                 public override void Deserialize(IUnrealStream stream)
                 {
                     Function = stream.ReadObject<UFunction>();
@@ -278,36 +283,12 @@ namespace UELib.Core
                     }
                     else
                     {
-                        // Calling Super??.
-                        if (Function.Name == Decompiler._Container.Name && !Decompiler._IsWithinClassContext)
+                        if (IsSuperCall())
                         {
-                            output = "super";
-
-                            // Check if the super call is within the super class of this functions outer(class)
-                            var container = Decompiler._Container;
-                            var context = (UField)container.Outer;
-                            // ReSharper disable once PossibleNullReferenceException
-                            var contextFuncOuterName = context.Name;
-                            // ReSharper disable once PossibleNullReferenceException
-                            var callFuncOuterName = Function.Outer.Name;
-                            if (context.Super == null || callFuncOuterName != context.Super.Name)
-                            {
-                                // If there's no super to call, then we have a recursive call.
-                                if (container.Super == null)
-                                {
-                                    output += $"({contextFuncOuterName})";
-                                }
-                                else
-                                {
-                                    // Different owners, then it is a deep super call.
-                                    if (callFuncOuterName != contextFuncOuterName)
-                                    {
-                                        output += $"({callFuncOuterName})";
-                                    }
-                                }
-                            }
-
-                            output += ".";
+                            var scope = Decompiler._Container as UState ?? (UField)Decompiler._Container.Outer;
+                            output = scope.Super != null && Function.Outer.Name == scope.Super.Name
+                                ? "super."
+                                : $"super({Function.Outer.Name}).";
                         }
 
                         output += DecompileCall(Function.Name);
@@ -315,6 +296,21 @@ namespace UELib.Core
 
                     Decompiler._CanAddSemicolon = true;
                     return output;
+                }
+
+                /// <summary>
+                /// Whether the function is called through super.
+                /// The compiler binds a call to a function if it is final or called through super, which is only allowed on self.
+                /// </summary>
+                private bool IsSuperCall()
+                {
+                    // A function that is bound to itself is final and recursive.
+                    if (HasContext || Function == Decompiler._Container)
+                        return false;
+
+                    // A final function can't be overridden, so a function of the same name isn't final.
+                    return Function.Name == Decompiler._Container.Name
+                           || IsOverridable(Function);
                 }
             }
 
