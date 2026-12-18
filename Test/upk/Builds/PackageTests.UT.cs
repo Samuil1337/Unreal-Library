@@ -78,7 +78,7 @@ namespace Eliot.UELib.Test.Builds
                 AssertPropertyTagFormat(defaults, "Int",
                     "1000");
                 AssertPropertyTagFormat(defaults, "Float",
-                    "0.0123457");
+                    "0.012345679");
                 AssertPropertyTagFormat(defaults, "NameProperty",
                     "\"Name\"");
                 AssertPropertyTagFormat(defaults, "String",
@@ -86,24 +86,24 @@ namespace Eliot.UELib.Test.Builds
                     "String_\""
                     """);
                 AssertPropertyTagFormat(defaults, "Vector",
-                    "(X=1.0000000,Y=2.0000000,Z=3.0000000)");
+                    "(X=1.0,Y=2.0,Z=3.0)");
                 AssertPropertyTagFormat(defaults, "Plane",
-                    "(W=0.0000000,X=1.0000000,Y=2.0000000,Z=3.0000000)");
+                    "(W=0.0,X=1.0,Y=2.0,Z=3.0)");
                 AssertPropertyTagFormat(defaults, "Rotator",
                     "(Pitch=180,Yaw=90,Roll=45)");
                 AssertPropertyTagFormat(defaults, "Coords",
-                    "(Origin=(X=0.2000000,Y=0.4000000,Z=1.0000000)," +
-                    "XAxis=(X=1.0000000,Y=0.0000000,Z=0.0000000)," +
-                    "YAxis=(X=0.0000000,Y=1.0000000,Z=0.0000000)," +
-                    "ZAxis=(X=0.0000000,Y=0.0000000,Z=1.0000000))");
+                    "(Origin=(X=0.2,Y=0.4,Z=1.0)," +
+                    "XAxis=(X=1.0,Y=0.0,Z=0.0)," +
+                    "YAxis=(X=0.0,Y=1.0,Z=0.0)," +
+                    "ZAxis=(X=0.0,Y=0.0,Z=1.0))");
                 AssertPropertyTagFormat(defaults, "Scale",
-                    "(Scale=(X=1.0000000,Y=2.0000000,Z=3.0000000),SheerRate=5.0000000,SheerAxis=ZY)");
+                    "(Scale=(X=1.0,Y=2.0,Z=3.0),SheerRate=5.0,SheerAxis=ZY)");
                 AssertPropertyTagFormat(defaults, "Color",
                     "(R=80,G=40,B=20,A=160)");
                 AssertPropertyTagFormat(defaults, "Struct",
-                    "(Byte=1,Int=1,Float=1.0000000,NameProperty=\"Name\",String=\"String\"," +
+                    "(Byte=1,Int=1,Float=1.0,NameProperty=\"Name\",String=\"String\"," +
                     "Object=Class'TestUC1.DefaultProperties',MetaClass=Class'TestUC1.DefaultProperties'," +
-                    "ByteFixedArray=0,ByteFixedArray(1)=0,Vector=(X=1.0000000,Y=2.0000000,Z=3.0000000)," +
+                    "ByteFixedArray=0,ByteFixedArray(1)=0,Vector=(X=1.0,Y=2.0,Z=3.0)," +
                     "ByteArray=none,Enum=1,Struct2=(Byte=1))");
             }
 

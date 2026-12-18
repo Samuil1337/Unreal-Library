@@ -3413,7 +3413,7 @@ namespace UELib
             for (var i = 0; i < Summary.ImportGuidsCount; ++i)
             {
                 stream.ReadStruct(out PackageLevelGuid importGuid);
-                ImportGuids[i] = importGuid;
+                ImportGuids.Add(importGuid);
             }
 
             ExportGuids = new UMap<UGuid, UPackageIndex>(Summary.ExportGuidsCount);
