@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using UELib.Core;
@@ -84,10 +85,20 @@ namespace UELib.UnrealScript
             return input.ToString("D", CultureInfo.InvariantCulture);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <summary>
+        /// Formats a float with as few digits as it takes to read the same value back, e.g. 0.25 or 3.0
+        /// </summary>
         public static string FormatLiteral(float input)
         {
-            return input.ToString("F7", CultureInfo.InvariantCulture);
+            string output = input.ToString("R", CultureInfo.InvariantCulture);
+            // Decimals are printed without an exponent, but don't cover the range of floats.
+            if (output.Contains("E") && decimal.TryParse(output, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
+                && (float)number == input)
+            {
+                output = number.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return output.Any(c => !char.IsDigit(c) && c != '-') ? output : output + ".0";
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

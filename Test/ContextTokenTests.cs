@@ -14,7 +14,7 @@ public class ContextTokenTests
     public void TestConstantInContext()
     {
         Assert.AreEqual("16", Decompile(new ContextToken(), new SelfToken(), new IntConstByteToken { Value = 16 }));
-        Assert.AreEqual("0.5000000", Decompile(new ContextToken(), new SelfToken(), new FloatConstToken { Value = 0.5f }));
+        Assert.AreEqual("0.5", Decompile(new ContextToken(), new SelfToken(), new FloatConstToken { Value = 0.5f }));
     }
 
     [TestMethod]
