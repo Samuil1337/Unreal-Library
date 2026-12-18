@@ -154,6 +154,7 @@ namespace UELib.Branch.UE3.RSS
                 PropertyFlags[(int)PropertyFlag.AlwaysInit] = 0x20000000000UL;
                 PropertyFlags[(int)PropertyFlag.EditorOnly] = 0x80000000000UL;
                 PropertyFlags[(int)PropertyFlag.NotForConsole] = 0x100000000000UL;
+                PropertyFlags[(int)PropertyFlag.ProtectedWrite] = 0x400000000000UL;
 
                 // Unknown, possibly deprecated
                 PropertyFlags[(int)PropertyFlag.Travel] = 0;
@@ -162,7 +163,6 @@ namespace UELib.Branch.UE3.RSS
                 PropertyFlags[(int)PropertyFlag.EditTextBox] = 0;
                 PropertyFlags[(int)PropertyFlag.SerializeText] = 0;
                 PropertyFlags[(int)PropertyFlag.PrivateWrite] = 0;
-                PropertyFlags[(int)PropertyFlag.ProtectedWrite] = 0;
                 PropertyFlags[(int)PropertyFlag.Travel] = 0;
                 PropertyFlags[(int)PropertyFlag.PrivateWrite] = 0;
                 PropertyFlags[(int)PropertyFlag.EditHide] = 0;

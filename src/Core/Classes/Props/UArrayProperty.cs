@@ -1,4 +1,5 @@
 using UELib.Branch.UE2.Eon;
+using UELib.Flags;
 using UELib.Types;
 
 namespace UELib.Core
@@ -51,9 +52,14 @@ namespace UELib.Core
                 return "@NULL";
             }
 
+            // The compiler copies most flags of an array to its inner property, so print only the others.
+            var innerFlags = InnerProperty.PropertyFlags;
+            InnerProperty.PropertyFlags = new UnrealFlags<PropertyFlag>(innerFlags & ~(ulong)PropertyFlags, innerFlags.FlagsMap);
+            string innerType = InnerProperty.FormatFlags() + InnerProperty.GetFriendlyType();
+            InnerProperty.PropertyFlags = innerFlags;
             return InnerProperty.IsClassType("ClassProperty") || InnerProperty.IsClassType("DelegateProperty")
-                ? $" {InnerProperty.FormatFlags()}{InnerProperty.GetFriendlyType()} "
-                : (InnerProperty.FormatFlags() + InnerProperty.GetFriendlyType());
+                ? $" {innerType} "
+                : innerType;
         }
     }
 }
