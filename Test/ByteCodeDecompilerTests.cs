@@ -110,6 +110,7 @@ public class ByteCodeDecompilerTests
         AssertDecompile(
             "if(true) { switch(0) { case 0: return 1; default: 0 = 1; } } else { 1 = 0; } return 0;",
             script);
+        StringAssert.Contains(Decompile(script), "\r\n\t}\r\n}\r\nelse");
     }
 
     [TestMethod]
