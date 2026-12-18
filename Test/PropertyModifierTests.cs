@@ -29,6 +29,25 @@ public class PropertyModifierTests
     }
 
     /// <summary>
+    ///     Only Rocksteady's games have this modifier.
+    /// </summary>
+    [TestMethod]
+    public void TestAutoExpand()
+    {
+        using var package = PackageTestsUDK.GetScriptPackageLinker();
+        package.InitializePackage();
+
+        const ulong autoExpand = 1UL << 60;
+        var flagsMap = package.Branch.EnumFlagsMap[typeof(PropertyFlag)];
+        var property = package.Objects.OfType<UIntProperty>().First(p => p.ExportTable != null && p.Outer is UClass);
+        property.Load();
+        property.PropertyFlags = new UnrealFlags<PropertyFlag>(autoExpand, flagsMap);
+        Assert.IsFalse(property.FormatFlags().Contains("autoexpand"));
+        flagsMap[(int)PropertyFlag.AutoExpand] = autoExpand;
+        Assert.AreEqual("autoexpand ", property.FormatFlags());
+    }
+
+    /// <summary>
     ///     The compiler copies most modifiers of an array to its inner property.
     /// </summary>
     [TestMethod]
