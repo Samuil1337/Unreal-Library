@@ -153,7 +153,10 @@ namespace UELib.Core
                 protected string DecompileOperator(string operatorName, byte operPrecedence = byte.MaxValue)
                 {
                     if (operatorName is "==" or "!=" or "<" or ">" or "<=" or ">=")
+                    {
                         Decompiler.NameConstantsOfOperands();
+                        Decompiler.HideCastsOfEnumComparison();
+                    }
 
                     string left = DecompileOperand(NextToken(), operatorName, operPrecedence, false);
                     string right = DecompileOperand(NextToken(), operatorName, operPrecedence, true);
