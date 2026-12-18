@@ -110,7 +110,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "if(true) { switch(0) { case 0: return 1; default: 0 = 1; break; } } else { 1 = 0; } return 0;",
+            "if(true) { switch(0) { case 0: return 1; default: 0 = 1; } } else { 1 = 0; } return 0;",
             script);
     }
 
@@ -201,7 +201,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "while(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            "while(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; } 0 = 1; } return 0;",
             script);
     }
 
@@ -233,7 +233,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "for(localInt = 0; true; localInt = 1) { switch(0) { case 0: if(true) { continue; } case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            "for(localInt = 0; true; localInt = 1) { switch(0) { case 0: if(true) { continue; } case 1: 0 = 0; break; } 0 = 1; } return 0;",
             script);
     }
 
@@ -329,7 +329,7 @@ public class ByteCodeDecompilerTests
         script.Emit(JumpIfNot, "loop", True);
         script.Emit(Return, Zero);
 
-        AssertDecompile("do { switch(0) { case 0: 0 = 1; break; default: break; } } until(true); return 0;", script);
+        AssertDecompile("do { switch(0) { case 0: 0 = 1; break; } } until(true); return 0;", script);
     }
 
     [TestMethod]
@@ -352,7 +352,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "switch(0) { case 0: if(true) { 0 = 1; if(true) { 1 = 0; break; } } 0 = 0; break; default: break; } return 0;",
+            "switch(0) { case 0: if(true) { 0 = 1; if(true) { 1 = 0; break; } } 0 = 0; break; } return 0;",
             script);
     }
 
@@ -379,7 +379,7 @@ public class ByteCodeDecompilerTests
         script.Label("endIf");
         script.Emit(Return, Zero);
 
-        const string expectedSwitch = "switch(0) { case 0: 1 = 0; break; default: break; }";
+        const string expectedSwitch = "switch(0) { case 0: 1 = 0; break; }";
         AssertDecompile(
             $"if(true) {{ 0 = 1; }} else {{ {expectedSwitch} {expectedSwitch} 0 = 0; }} return 0;",
             script);
@@ -466,7 +466,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Let, Zero, Zero);
         script.Emit(Return, Zero);
 
-        AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; default: break; } } 0 = 0; return 0;", script);
+        AssertDecompile("if(true) { switch(0) { case 0: 0 = 1; case 1: 1 = 0; } } 0 = 0; return 0;", script);
     }
 
     /// <summary>
@@ -590,7 +590,7 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "switch(0) { case 0: while(true) { goto J0x22; } break; default: 0 = 1; break; } J0x22: return 0;",
+            "switch(0) { case 0: while(true) { goto J0x22; } break; default: 0 = 1; } J0x22: return 0;",
             script);
     }
 
@@ -631,11 +631,10 @@ public class ByteCodeDecompilerTests
         script.Emit(Return, Zero);
 
         AssertDecompile(
-            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; default: break; } 0 = 1; } return 0;",
+            "foreach true(true) { switch(0) { case 0: continue; case 1: 0 = 0; break; } 0 = 1; } return 0;",
             script);
     }
 
-    // The decompiler ends every default with a break, regardless of whether it has one already.
     private static void AssertDecompile(string expected, ScriptWriter script)
     {
         script.Emit(EndOfScript);
