@@ -38,9 +38,10 @@ namespace UELib.Core
             }
 
             /// <summary>
-            /// Names the byte constants in the arguments of a call after the enums of its parameters.
+            /// Names the byte constants in the arguments of a call after the enums of its parameters,
+            /// and hides the casts of arguments that are coerced to a string.
             /// </summary>
-            internal void NameConstantsOfArguments(FunctionToken call)
+            internal void FormatArguments(FunctionToken call)
             {
                 var function = GetFunction(call);
                 if (function == null)
@@ -56,6 +57,9 @@ namespace UELib.Core
                         break;
 
                     NameConstant(argument, GetEnum(parm));
+                    if (parm.PropertyFlags.HasFlag(PropertyFlag.CoerceParm))
+                        HideCastToString(argument);
+
                     argument = TokenAt((ushort)(argument.Position + argument.Size));
                 }
             }

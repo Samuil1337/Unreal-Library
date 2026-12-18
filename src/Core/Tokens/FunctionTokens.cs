@@ -200,7 +200,7 @@ namespace UELib.Core
 
                 private string DecompileParms()
                 {
-                    Decompiler.NameConstantsOfArguments(this);
+                    Decompiler.FormatArguments(this);
                     var tokens = new List<Tuple<Token, string>>();
                     {
                     next:

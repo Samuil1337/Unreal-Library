@@ -22,11 +22,35 @@ namespace UELib.Core
             }
 
             /// <summary>
+            /// Hides the cast to a string of an expression that is coerced to one.
+            /// </summary>
+            private static void HideCastToString(Token? token)
+            {
+                if (token is PrimitiveCastToken
+                    {
+                        CastOpCode: CastToken.ByteToString or CastToken.IntToString or CastToken.BoolToString
+                            or CastToken.FloatToString or CastToken.ObjectToString or CastToken.NameToString
+                            or CastToken.VectorToString or CastToken.RotatorToString
+                            or CastToken.InterfaceToString or CastToken.DelegateToString
+                    } cast)
+                {
+                    cast.IsImplicit = true;
+                }
+            }
+
+            /// <summary>
             /// Hides the casts of the next two expressions, if the compiler picks the same operator without them.
             /// It prefers int operators for bytes and integers, and float operators if either operand is a float.
             /// </summary>
             internal void HideCastsOfOperands(string operatorName)
             {
+                if (operatorName is "$" or "@" or "$=" or "@=")
+                {
+                    HideCastToString(PeekToken);
+                    HideCastToString(TokenAt((ushort)(PeekToken.Position + PeekToken.Size)));
+                    return;
+                }
+
                 if (!(operatorName is "+" or "-" or "*" or "/" or "%" or "**"
                         or "==" or "!=" or "~=" or "<" or ">" or "<=" or ">="
                         or "+=" or "-=" or "*=" or "/="

@@ -49,6 +49,8 @@ public class UnrealFunctionTests
         IntToFloat = 0x3F,
         FloatConst = 0x1E,
         FloatToInt = 0x44,
+        IntToString = 0x53,
+        FloatToString = 0x55,
         Concat = 112,
         At = 168,
         Not = 129,
@@ -129,6 +131,10 @@ public class UnrealFunctionTests
     [DataRow("Abs(1)", new byte[] { Abs, PrimitiveCast, IntToFloat, One, EndFunctionParms })]
     [DataRow("1", new byte[] { PrimitiveCast, IntToFloat, One })]
     [DataRow("-float(1)", new byte[] { Negate, PrimitiveCast, IntToFloat, One, EndFunctionParms })]
+    [DataRow("1 $ 2.0", new byte[] { Concat, PrimitiveCast, IntToString, One, PrimitiveCast, FloatToString, FloatConst, 0, 0, 0, 0x40, EndFunctionParms })]
+    [DataRow("(1 - 0) @ 1", new byte[] { At, PrimitiveCast, IntToString, Subtract, One, Zero, EndFunctionParms, PrimitiveCast, IntToString, One, EndFunctionParms })]
+    // Only the operands of $ and @ are coerced.
+    [DataRow("string(1) == string(0)", new byte[] { Equal, PrimitiveCast, IntToString, One, PrimitiveCast, IntToString, Zero, EndFunctionParms })]
     // Loses precision.
     [DataRow("int(2.0)", new byte[] { PrimitiveCast, FloatToInt, FloatConst, 0, 0, 0, 0x40 })]
     public void TestImplicitCasts(string expected, byte[] expression)
