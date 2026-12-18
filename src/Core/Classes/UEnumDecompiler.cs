@@ -40,11 +40,8 @@ namespace UELib.Core
                     enumTagText += ",";
                 }
 
-                if (!UnrealConfig.SuppressComments)
-                {
-                    enumTagText = enumTagText.PadRight(32, ' ');
-                    enumTagText += $"// {index}";
-                }
+                enumTagText = enumTagText.PadRight(32, ' ');
+                enumTagText += $"// {index}";
 
                 output += "\r\n" + UDecompilingState.Tabs + enumTagText;
             }
