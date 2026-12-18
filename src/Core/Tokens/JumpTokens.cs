@@ -40,6 +40,7 @@ namespace UELib.Core
                     }
 
                     Decompiler.NameConstantOfReturn(Decompiler.PeekToken);
+                    HideWideningCast(Decompiler.PeekToken);
                     string returnValue = DecompileNext();
                     return "return" + (returnValue.Length != 0
                         ? " " + returnValue

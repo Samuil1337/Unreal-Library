@@ -24,6 +24,7 @@ namespace UELib.Core
                 public override string Decompile()
                 {
                     Decompiler._CanAddSemicolon = true;
+                    HideWideningCast(Decompiler.PeekToken);
                     string keyExpression = DecompileNext();
                     string primaryExpression = DecompileNext();
                     return $"{primaryExpression}[{keyExpression}]";
