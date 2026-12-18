@@ -79,6 +79,17 @@ public class FinalFunctionTokenTests
         }));
     }
 
+    [TestMethod]
+    public void TestDelegateProperty()
+    {
+        Assert.AreEqual("OnDone", Decompile(caller =>
+        {
+            var variable = new InstanceVariableToken();
+            Set(variable, nameof(FieldToken.Object), new UDelegateProperty { Name = new UName("__OnDone__Delegate") });
+            return [variable];
+        }));
+    }
+
     // The setters aren't public.
     private static void Set(object target, string property, object value)
     {
